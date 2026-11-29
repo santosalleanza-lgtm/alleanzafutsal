@@ -28,6 +28,28 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    // Lista só com id, nome e categoria dos alunos, para o formulário de documentos dos pais.
+    match /alleanza/alunos-lista {
+      allow read: if true;
+    }
+
+    // Documentos (RG ou CPF) enviados pelos pais em documentos.html.
+    // Qualquer pessoa pode ENVIAR; só o admin lê e apaga.
+    match /documentos/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+            ['alunoId','alunoNome','categoria','responsavel','tipo','numero','criadoEm'])
+        && request.resource.data.alunoId is string && request.resource.data.alunoId.size() <= 60
+        && request.resource.data.alunoNome is string && request.resource.data.alunoNome.size() <= 120
+        && request.resource.data.categoria in ['SUB7','SUB9','SUB11','SUB13','SUB15']
+        && request.resource.data.responsavel is string
+        && request.resource.data.responsavel.size() >= 3 && request.resource.data.responsavel.size() <= 120
+        && request.resource.data.tipo in ['RG','CPF']
+        && request.resource.data.numero is string
+        && request.resource.data.numero.size() >= 5 && request.resource.data.numero.size() <= 20
+        && request.resource.data.criadoEm == request.time;
+      allow read, delete: if isAdmin();
+    }
+
     // Fichas do link de inscrição (inscricao.html).
     // Qualquer pessoa pode ENVIAR uma ficha; só o admin lê e apaga.
     match /inscricoes/{id} {

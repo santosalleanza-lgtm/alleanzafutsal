@@ -1501,6 +1501,7 @@ function migrarDB(parsed){
   });
   parsed.atletas.forEach(a=>{
     if(a.rg===undefined) a.rg = '';
+    if(a.cpf===undefined) a.cpf = '';
     if(a.filiacaoMae===undefined) a.filiacaoMae = '';
     if(a.filiacaoPai===undefined) a.filiacaoPai = '';
     if(a.observacoesInscricao===undefined) a.observacoesInscricao = '';
@@ -1567,6 +1568,22 @@ function sincronizarPublico(){
   });
 }
 
+/* Lista pública para o formulário de documentos dos pais (documentos.html):
+   SÓ id, nome e categoria de atletas ativos ou com inscrição pendente. Nada de RG, CPF ou telefone. */
+let ultimaListaAlunosJSON = null;
+function sincronizarListaAlunos(){
+  if(!DB || typeof ADMIN_USER === 'undefined' || !ADMIN_USER || !firebaseAtivo()) return;
+  const lista = DB.atletas
+    .filter(a=>(a.status==='ativo' || a.status==='inscricao_pendente') && a.nome && CATEGORIAS.includes(a.categoria))
+    .map(a=>({ id:a.id, nome:a.nome, categoria:a.categoria }));
+  const json = JSON.stringify(lista);
+  if(json === ultimaListaAlunosJSON) return;
+  ultimaListaAlunosJSON = json;
+  firebase.firestore().collection('alleanza').doc('alunos-lista')
+    .set({ dados: json, atualizadoEm: new Date().toISOString() })
+    .catch(err=>{ ultimaListaAlunosJSON = null; console.warn('Não consegui publicar a lista de alunos:', err && err.code); });
+}
+
 function saveDB(){
   if(!DB) return;
   let localOk = false;
@@ -1587,6 +1604,7 @@ function saveDB(){
         : '⚠️ Não sincronizou — verifique sua internet');
     });
     sincronizarPublico();
+    sincronizarListaAlunos();
     toast('Alterações salvas');
     return;
   }
@@ -4099,6 +4117,10 @@ function openEditAtleta(id, preenchido){
         <label>RG do atleta</label>
         <input type="text" id="m-rg" value="${d.rg||''}" placeholder="Nº do RG">
       </div>
+      <div class="field">
+        <label>CPF do atleta</label>
+        <input type="text" id="m-cpf" value="${d.cpf||''}" placeholder="Só números">
+      </div>
     </div>
     <div class="field-row">
       <div class="field">
@@ -4155,6 +4177,7 @@ function openEditAtleta(id, preenchido){
     const idade = parseInt(document.getElementById('m-idade').value) || '';
     const nascimento = document.getElementById('m-nascimento').value.trim();
     const rg = document.getElementById('m-rg').value.trim();
+    const cpf = document.getElementById('m-cpf').value.trim();
     const filiacaoMae = document.getElementById('m-filiacao-mae').value.trim();
     const filiacaoPai = document.getElementById('m-filiacao-pai').value.trim();
     const telefone = document.getElementById('m-telefone').value.trim();
@@ -4167,7 +4190,7 @@ function openEditAtleta(id, preenchido){
     if(isNew){
       const novo = {
         id: uid('atl'), categoria, nome, idade, nascimento, responsavel, telefone,
-        rg, filiacaoMae, filiacaoPai, observacoesInscricao, documentos:[],
+        rg, cpf, filiacaoMae, filiacaoPai, observacoesInscricao, documentos:[],
         bolsista, status:'ativo',
         dataInscricao: new Date().toISOString().slice(0,10),
         dataDesistencia:null, motivoDesistencia:'',
@@ -4180,7 +4203,7 @@ function openEditAtleta(id, preenchido){
       toast('Atleta inscrito com sucesso');
     } else {
       a.categoria = categoria; a.nome = nome; a.idade = idade; a.nascimento = nascimento;
-      a.rg = rg; a.filiacaoMae = filiacaoMae; a.filiacaoPai = filiacaoPai; a.observacoesInscricao = observacoesInscricao;
+      a.rg = rg; a.cpf = cpf; a.filiacaoMae = filiacaoMae; a.filiacaoPai = filiacaoPai; a.observacoesInscricao = observacoesInscricao;
       a.responsavel = responsavel; a.telefone = telefone; a.bolsista = bolsista;
       a.matricula = {valor:matriculaValor, pago:matriculaPaga};
       if(bolsista){ MESES.forEach(m=> a.mensalidades[m.key] = 'BOLSA'); }
@@ -5235,6 +5258,37 @@ function iniciarInscricoesWeb(){
   });
 }
 
+/* Documentos enviados pelos pais (documentos.html): preenche RG/CPF do atleta e apaga o envio. */
+let unsubDocumentosWeb = null;
+function iniciarDocumentosWeb(){
+  if(unsubDocumentosWeb || !firebaseAtivo()) return;
+  unsubDocumentosWeb = firebase.firestore().collection('documentos').onSnapshot(snap=>{
+    if(!DB || !FIREBASE_DOC_REF) return;
+    const docs = snap.docs.filter(d=>d.data() && d.data().alunoId);
+    if(!docs.length) return;
+    const aplicados = [];
+    docs.forEach(d=>{
+      const x = d.data();
+      const a = DB.atletas.find(t=>t.id===x.alunoId);
+      if(!a) return; // aluno não existe mais: fica na fila para o admin ver no Firebase
+      const campo = x.tipo === 'CPF' ? 'cpf' : 'rg';
+      a[campo] = textoSeguro(x.numero, 20);
+      logAcao('Documentos', x.tipo + ' recebido de ' + a.nome + ' (enviado por ' + textoSeguro(x.responsavel, 120) + ')');
+      aplicados.push(d);
+    });
+    if(!aplicados.length) return;
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }catch(e){}
+    FIREBASE_DOC_REF.set(DB)
+      .then(()=>Promise.all(aplicados.map(d=>d.ref.delete())))
+      .catch(err=>console.error('Erro ao salvar documentos recebidos:', err));
+    toast('📄 ' + (aplicados.length === 1 ? 'Documento recebido' : aplicados.length + ' documentos recebidos'));
+    if(telaAtual === 'admin') render();
+  }, err=>{
+    console.warn('Não consegui ler os documentos enviados:', err && err.code);
+    unsubDocumentosWeb = null;
+  });
+}
+
 function processarFilaInscricoes(){
   if(!DB || !FIREBASE_DOC_REF || modalAberto || !FILA_INSCRICOES.length) return;
   const docs = FILA_INSCRICOES.splice(0);
@@ -5289,6 +5343,7 @@ function atualizarBadgeInscricoes(){
 /* Cartão no topo de Inscrições: link pronto para mandar aos pais. */
 function cartaoLinkInscricao(){
   const link = linkInscricaoPublico();
+  const linkDocumentos = link ? link.replace('inscricao.html','documentos.html') : '';
   const podeAlertar = 'Notification' in window && Notification.permission === 'default';
   if(!link){
     return `<div class="note-box">🔗 O link de inscrição para os pais aparece aqui depois que o painel estiver publicado no Netlify (ele não funciona com o arquivo aberto direto do computador).</div>`;
@@ -5299,6 +5354,13 @@ function cartaoLinkInscricao(){
         <div class="link-card-label">Link de inscrição para os pais</div>
         <div class="link-card-url">${link}</div>
         <div class="link-card-sub">Cada ficha enviada aparece aqui como <span class="status-pill status-nova">Nova</span> e conta a partir do mês da inscrição.</div>
+        <div class="link-card-label" style="margin-top:14px">Link para os pais enviarem RG ou CPF do aluno</div>
+        <div class="link-card-url">${linkDocumentos}</div>
+        <div class="link-card-sub">Os dados caem direto na ficha do atleta (RG ou CPF).</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <a class="btn btn-gold" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Olá! Para completar a matrícula, preencha o nome e o RG ou CPF do aluno neste link (leva 1 minuto):\n' + linkDocumentos)}">📲 Enviar no WhatsApp</a>
+          <button class="btn btn-ghost" onclick="navigator.clipboard.writeText('${linkDocumentos}').then(()=>toast('Link copiado'))">Copiar link</button>
+        </div>
       </div>
       <div class="link-card-acoes">
         <button class="btn btn-gold" id="btn-enviar-convite">📲 Enviar no WhatsApp</button>
@@ -5325,6 +5387,7 @@ function openAprovarInscricao(id){
       ${linha('Atleta', a.nome)}
       ${linha('Nascimento', a.nascimento + (a.idade!=='' && a.idade!==undefined ? ' · ' + a.idade + ' anos' : ''))}
       ${linha('RG', a.rg)}
+      ${linha('CPF', a.cpf)}
       ${linha('Mãe', a.filiacaoMae)}
       ${linha('Pai', a.filiacaoPai)}
       ${linha('Responsável', a.responsavel)}
@@ -5403,6 +5466,8 @@ function openAprovarInscricao(id){
 function pararDadosPrivados(){
   if(unsubDadosPrivados){ unsubDadosPrivados(); unsubDadosPrivados = null; }
   if(unsubInscricoesWeb){ unsubInscricoesWeb(); unsubInscricoesWeb = null; }
+  if(unsubDocumentosWeb){ unsubDocumentosWeb(); unsubDocumentosWeb = null; }
+  ultimaListaAlunosJSON = null;
   FILA_INSCRICOES = [];
   DB = null;
   DB_PENDENTE = null;
@@ -5434,7 +5499,9 @@ function assinarDadosPrivados(){
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }catch(e){}
     aoDBAtualizado();
     iniciarInscricoesWeb();
+    iniciarDocumentosWeb();
     sincronizarPublico();
+    sincronizarListaAlunos();
     processarFilaInscricoes();
   }, err=>{
     console.error('Erro Firestore (dados do painel):', err);
