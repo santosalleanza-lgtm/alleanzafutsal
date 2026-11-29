@@ -945,6 +945,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
 .niver-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(212,175,95,0.2),rgba(212,175,95,0.05));border:1px solid rgba(212,175,95,0.5);border-radius:14px;padding:12px 16px;margin:-8px 0 20px;font-size:13.5px;}
 .nav-badge.niver{background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0a1729;box-shadow:0 0 0 3px rgba(212,175,95,0.2);}
 .vst-caminho{font-style:normal;font-size:10.5px;color:#7dc4e0;margin-left:3px;}
+.preco-ped{width:96px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:7px 9px;color:var(--cream);font-size:14px;}
 </style>
 </head>
 <body>
@@ -1184,11 +1185,35 @@ function seedCompeticoes(){
 /* ---------- PEDIDOS DE UNIFORME ---------- */
 const PIX_CHAVE = 'aimore.weren@gmail.com';
 const WHATS_NUMBER_PEDIDOS = '5551991925356';
+/* Mesmos produtos e preços da loja do site. "calcao": vem camisa + calção
+   (tamanhos separados no pedido). Preço e custo podem ser ajustados em
+   Configurações → Produtos dos pedidos (ficam em DB.precosPedidos). */
+const TAM_UNIFORME = ['8','10','12','14','16','PP','P','M','G','GG'];
+const TAM_CAMISETA = ['8','10','12','14','PP','P','M','G','GG','XG'];
 const TIPOS_PEDIDO = {
-  uniforme:  {label:'Uniforme Infantil', valor:180, entrada:85, custo:90, tamanhos:['8','10','12','14','16','PP','P','M','G']},
+  uniforme:  {label:'Uniforme de Jogo', valor:180, entrada:85, custo:90, calcao:true, tamanhos:TAM_UNIFORME},
+  treino:    {label:'Uniforme de Treino', valor:135, custo:0, calcao:true, tamanhos:TAM_UNIFORME},
+  especial:  {label:'Edição Especial Roma', valor:230, custo:0, calcao:true, tamanhos:TAM_UNIFORME},
   agasalho:  {label:'Agasalho de Atleta', valor:300, entrada:150, custo:200, tamanhos:['8','10','12','14','16','PP','P','M','G','GG']},
-  torcedor:  {label:'Camisa de Torcedor', valor:120, custo:70, tamanhos:['P','M','G','GG','XG']},
+  apoiador:  {label:'Camiseta Apoiador', valor:110, custo:0, tamanhos:TAM_CAMISETA},
+  passeio:   {label:'Camiseta de Passeio', valor:79.90, custo:0, tamanhos:TAM_CAMISETA},
+  torcedor:  {label:'Camiseta de Torcedor', valor:125, custo:70, tamanhos:TAM_CAMISETA},
+  portachuteira: {label:'Porta-chuteira', valor:89.90, custo:0, tamanhos:[]},
+  caneca:    {label:'Caneca personalizada', valor:49.90, custo:0, tamanhos:[]},
+  squeeze:   {label:'Squeeze personalizado', valor:49.90, custo:0, tamanhos:[]},
 };
+/* Preço que valia antes da mudança: pedidos antigos sem valor gravado
+   (formato de 1 item) continuam com o valor da época. */
+const VALOR_ANTIGO_PEDIDO = { uniforme:180, agasalho:300, torcedor:120 };
+const COR_TIPO_PEDIDO = { uniforme:'#8fd6a8', treino:'#a7c4a0', especial:'#e4c878', agasalho:'#7dc4e0', torcedor:'#f0938d' };
+function corTipoPedido(t){ return COR_TIPO_PEDIDO[t] || '#c9b8e8'; }
+function aplicarPrecosPedidos(over){
+  Object.keys(over||{}).forEach(t=>{
+    if(!TIPOS_PEDIDO[t]) return;
+    if(typeof over[t].valor === 'number') TIPOS_PEDIDO[t].valor = over[t].valor;
+    if(typeof over[t].custo === 'number') TIPOS_PEDIDO[t].custo = over[t].custo;
+  });
+}
 function seedPedidos(){
   return [];
 }
@@ -1202,8 +1227,11 @@ function custoPedido(p){ return itensPedido(p).reduce((s,it)=>s+TIPOS_PEDIDO[it.
 function sinalPedido(p){
   return itensPedido(p).reduce((s,it)=>s+(TIPOS_PEDIDO[it.tipo].entrada != null ? TIPOS_PEDIDO[it.tipo].entrada : valorItemPedido(it)), 0);
 }
+function tipoComCalcao(t){ return !!(TIPOS_PEDIDO[t] && TIPOS_PEDIDO[t].calcao); }
+function tipoSemTamanho(t){ return !(TIPOS_PEDIDO[t] && TIPOS_PEDIDO[t].tamanhos.length); }
 function tamanhosItemTexto(it){
-  return it.tipo==='uniforme'
+  if(tipoSemTamanho(it.tipo)) return 'tamanho único';
+  return tipoComCalcao(it.tipo)
     ? 'camisa '+it.tamanho+' · calção '+(it.tamCalcao||it.tamanho)
     : 'tam. '+it.tamanho;
 }
@@ -1280,14 +1308,19 @@ function linkListaEscalados(compId){
 /* ---------- Resumo de produção (por peça + tamanho) ----------
    Sempre de um escopo só: os pedidos novos (ainda sem lote) ou um lote
    específico — assim o lote que já foi pra produção não entra de novo. */
-const PECAS_PRODUCAO = [
-  {key:'camisa',   label:'Camisa do uniforme',  tipo:'uniforme', tam: it=>it.tamanho},
-  {key:'calcao',   label:'Calção do uniforme',  tipo:'uniforme', tam: it=>it.tamCalcao||it.tamanho},
-  {key:'agasalho', label:'Agasalho de Atleta',  tipo:'agasalho', tam: it=>it.tamanho},
-  {key:'torcedor', label:'Camisa de Torcedor',  tipo:'torcedor', tam: it=>it.tamanho},
-];
+const PECAS_PRODUCAO = [];
+Object.keys(TIPOS_PEDIDO).forEach(t=>{
+  const info = TIPOS_PEDIDO[t];
+  if(info.calcao){
+    const nome = t==='uniforme' ? 'do uniforme' : '— '+info.label;
+    PECAS_PRODUCAO.push({key:t+'_camisa', label:'Camisa '+nome, tipo:t, tam: it=>it.tamanho});
+    PECAS_PRODUCAO.push({key:t+'_calcao', label:'Calção '+nome, tipo:t, tam: it=>it.tamCalcao||it.tamanho});
+  } else {
+    PECAS_PRODUCAO.push({key:t, label:info.label, tipo:t, tam: it=>it.tamanho || 'único'});
+  }
+});
 function ordenarTamanhos(tipo, lista){
-  const ordem = TIPOS_PEDIDO[tipo].tamanhos;
+  const ordem = TIPOS_PEDIDO[tipo].tamanhos.concat(['único']);
   return lista.sort((a,b)=>{
     const ia = ordem.indexOf(a), ib = ordem.indexOf(b);
     return (ia===-1?99:ia) - (ib===-1?99:ib);
@@ -1325,15 +1358,12 @@ function textoResumoProducao(chave){
   PECAS_PRODUCAO.forEach(pc=>{
     const tamanhos = resumo[pc.key];
     const qtd = Object.values(tamanhos).reduce((s,n)=>s+n,0);
+    if(qtd===0) return;
     totalPecas += qtd;
     txt += pc.label.toUpperCase()+' ('+qtd+')\n';
-    if(qtd===0){
-      txt += '  (nenhum)\n';
-    } else {
-      ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).forEach(tam=>{
-        txt += '  Tamanho '+tam+': '+tamanhos[tam]+'\n';
-      });
-    }
+    ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).forEach(tam=>{
+      txt += '  Tamanho '+tam+': '+tamanhos[tam]+'\n';
+    });
     txt += '\n';
   });
   txt += '========================================\n';
@@ -1367,9 +1397,9 @@ function montarMensagemPedido(p){
   msg += "\n🧾 *ITENS ("+itens.length+"):*\n";
   itens.forEach((it,i)=>{
     msg += "\n*"+(i+1)+". "+TIPOS_PEDIDO[it.tipo].label+"* — "+fmtBRL(valorItemPedido(it))+"\n";
-    if(it.tipo==='uniforme'){
+    if(tipoComCalcao(it.tipo)){
       msg += "   👕 Camisa: "+it.tamanho+" · 🩳 Calção: "+(it.tamCalcao||it.tamanho)+"\n";
-    } else {
+    } else if(!tipoSemTamanho(it.tipo)){
       msg += "   📏 Tamanho: "+it.tamanho+"\n";
     }
     msg += "   🖋️ Nome nas costas: "+(it.costas||'sem nome')+"\n";
@@ -1529,9 +1559,16 @@ function migrarDB(parsed){
   // para camisa e calção. Os campos antigos ficam, só por compatibilidade.
   parsed.pedidos.forEach(p=>{
     if(!Array.isArray(p.itens)){
-      p.itens = [{ tipo: p.tipo, tamanho: p.tamanho, tamCalcao: p.tipo==='uniforme' ? p.tamanho : '',
+      p.itens = [{ tipo: p.tipo, tamanho: p.tamanho, tamCalcao: tipoComCalcao(p.tipo) ? p.tamanho : '',
                    costas: p.costas || '', numero: p.numero || '' }];
     }
+  });
+  if(!parsed.precosPedidos) parsed.precosPedidos = {};
+  aplicarPrecosPedidos(parsed.precosPedidos);
+  parsed.pedidos.forEach(p=>{
+    (p.itens||[]).forEach(it=>{
+      if(it.valor == null) it.valor = VALOR_ANTIGO_PEDIDO[it.tipo] != null ? VALOR_ANTIGO_PEDIDO[it.tipo] : TIPOS_PEDIDO[it.tipo].valor;
+    });
   });
   parsed.pedidos.forEach(p=>{
     if(p.valorPago === undefined){
@@ -2868,7 +2905,8 @@ function viewResumoProducao(){
   const blocos = PECAS_PRODUCAO.map(pc=>{
     const tamanhos = resumo[pc.key];
     const qtdTipo = Object.values(tamanhos).reduce((s,n)=>s+n,0);
-    const corTipo = pc.tipo==='uniforme' ? '#8fd6a8' : pc.tipo==='agasalho' ? '#7dc4e0' : '#f0938d';
+    if(!qtdTipo) return '';
+    const corTipo = corTipoPedido(pc.tipo);
     const linhasTam = ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).map(tam=>
       `<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid rgba(255,255,255,0.06);">
         <span style="color:var(--muted);">Tam. ${tam}</span><strong>${tamanhos[tam]}</strong>
@@ -2895,7 +2933,7 @@ function viewResumoProducao(){
           <button class="btn btn-gold btn-sm" data-enviar-producao="${esc.chave}" ${esc.lista.length?'':'disabled'}>📲 Enviar pelo WhatsApp</button>
         </div>
       </div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;">${blocos}</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">${blocos || '<div class="empty-state" style="padding:14px;width:100%;">Nenhuma peça neste escopo.</div>'}</div>
       <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:0;">Conta só este escopo: pedidos de lotes já fechados não entram de novo. Cada lote fechado tem a sua exportação no histórico, lá embaixo.</p>
     </div>
   `;
@@ -2948,7 +2986,7 @@ function viewBalancoAnualPedidos(){
 
 function htmlItensPedido(p){
   return `<div class="ped-itens">${itensPedido(p).map(it=>{
-    const cor = it.tipo==='uniforme' ? '#8fd6a8' : it.tipo==='agasalho' ? '#7dc4e0' : '#f0938d';
+    const cor = corTipoPedido(it.tipo);
     const pers = (it.costas || it.numero)
       ? `<span class="ped-costas">${it.costas||'—'} · nº ${it.numero||'—'}</span>`
       : `<span class="ped-sem">sem nome/número</span>`;
@@ -3073,7 +3111,7 @@ function viewPedidos(){
     <div class="note-box" style="margin-top:-8px;">
       💡 <strong style="color:var(--gold-light)">Lucro projetado</strong> se todo mundo pagar o restante: <strong class="${lucroProjetado>=0?'saldo-pos':'saldo-neg'}">${fmtBRL(lucroProjetado)}</strong>
       &nbsp;(receita total ${fmtBRL(valorTotal)} − custo total ${fmtBRL(custoTotal)}).
-      Custo unitário: Uniforme ${fmtBRL(TIPOS_PEDIDO.uniforme.custo)} · Agasalho ${fmtBRL(TIPOS_PEDIDO.agasalho.custo)} · Torcedor ${fmtBRL(TIPOS_PEDIDO.torcedor.custo)}.
+      Custo de produção por produto em <strong>Configurações → Produtos dos pedidos</strong>.
     </div>
 
     <div class="toolbar">
@@ -3084,9 +3122,7 @@ function viewPedidos(){
     <div class="toolbar">
       <select id="filtro-tipo-pedido">
         <option value="">Todos os tipos</option>
-        <option value="uniforme" ${filtroTipoPedido==='uniforme'?'selected':''}>Uniforme Infantil</option>
-        <option value="agasalho" ${filtroTipoPedido==='agasalho'?'selected':''}>Agasalho de Atleta</option>
-        <option value="torcedor" ${filtroTipoPedido==='torcedor'?'selected':''}>Camisa de Torcedor</option>
+        ${Object.keys(TIPOS_PEDIDO).map(t=>`<option value="${t}" ${filtroTipoPedido===t?'selected':''}>${TIPOS_PEDIDO[t].label}</option>`).join('')}
       </select>
       <select id="filtro-status-pedido">
         <option value="">Todos status</option>
@@ -3239,6 +3275,19 @@ function viewConfig(){
           </div>
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="st-label" style="font-size:14px;margin-bottom:4px;">🛍️ Produtos dos pedidos</div>
+      <div class="st-sub" style="margin-bottom:12px;">Mesmos produtos da loja do site. O preço vale para os pedidos novos (os antigos guardam o valor da época); o custo de produção entra no saldo e no balanço anual.</div>
+      <div class="table-wrap"><table style="min-width:520px;">
+        <thead><tr><th>Produto</th><th>Preço (R$)</th><th>Custo (R$)</th><th>Margem</th></tr></thead>
+        <tbody>${Object.keys(TIPOS_PEDIDO).map(t=>{ const i = TIPOS_PEDIDO[t]; return `<tr>
+          <td><strong>${i.label}</strong>${i.calcao ? ' <span class="sub-linha">camisa + calção</span>' : ''}</td>
+          <td><input class="preco-ped" type="text" inputmode="decimal" data-preco-ped="${t}" data-campo="valor" value="${String(i.valor).replace('.',',')}"></td>
+          <td><input class="preco-ped" type="text" inputmode="decimal" data-preco-ped="${t}" data-campo="custo" value="${String(i.custo).replace('.',',')}" ${i.custo ? '' : 'style="border-color:rgba(240,147,141,0.55);"'}></td>
+          <td class="${i.valor-i.custo>=0?'saldo-pos':'saldo-neg'}">${i.custo ? fmtBRL(i.valor-i.custo) : '<span style="color:#f0938d;font-size:11.5px;">informe o custo</span>'}</td>
+        </tr>`; }).join('')}</tbody>
+      </table></div>
     </div>
     <div class="card">
       <div class="settings-row">
@@ -4035,6 +4084,20 @@ function bindViewEvents(){
       toast('Dados apagados');
       render();
     }
+  });
+  document.querySelectorAll('[data-preco-ped]').forEach(inp=>{
+    inp.addEventListener('change', ()=>{
+      const t = inp.dataset.precoPed, campo = inp.dataset.campo;
+      const txt = inp.value.trim();
+      const v = parseFloat(txt.includes(',') ? txt.replace(/\./g,'').replace(',','.') : txt);
+      if(isNaN(v) || v < 0){ alert('Informe um valor válido.'); render(); return; }
+      if(!DB.precosPedidos) DB.precosPedidos = {};
+      DB.precosPedidos[t] = Object.assign({}, DB.precosPedidos[t], {[campo]: v});
+      const antes = TIPOS_PEDIDO[t][campo];
+      TIPOS_PEDIDO[t][campo] = v;
+      logAcao('Configurações', (campo==='valor'?'Preço':'Custo')+' de '+TIPOS_PEDIDO[t].label+': '+fmtBRL(antes)+' → '+fmtBRL(v));
+      saveDB(); render();
+    });
   });
   const inputValor = document.getElementById('input-valor-mensal');
   if(inputValor) inputValor.addEventListener('change', e=>{
@@ -4841,7 +4904,7 @@ function openNovoPedidoModal(tipoInicial){
   function desenhar(){
     box.innerHTML = itens.map((it,i)=>{
       const info = TIPOS_PEDIDO[it.tipo];
-      const tamanhos = it.tipo==='uniforme' ? `
+      const tamanhos = tipoSemTamanho(it.tipo) ? '' : tipoComCalcao(it.tipo) ? `
         <div class="field-row">
           <div class="field"><label>Tamanho da camisa</label><select data-i="${i}" data-campo="tamanho">${opcoes(info.tamanhos, it.tamanho)}</select></div>
           <div class="field"><label>Tamanho do calção</label><select data-i="${i}" data-campo="tamCalcao">${opcoes(info.tamanhos, it.tamCalcao)}</select></div>
@@ -4903,13 +4966,13 @@ function openNovoPedidoModal(tipoInicial){
   document.getElementById('p-save').addEventListener('click', ()=>{
     const nome = document.getElementById('p-nome').value.trim();
     const err = document.getElementById('p-err');
-    const semTamanho = itens.findIndex(it=>!it.tamanho || (it.tipo==='uniforme' && !it.tamCalcao));
+    const semTamanho = itens.findIndex(it=>!tipoSemTamanho(it.tipo) && (!it.tamanho || (tipoComCalcao(it.tipo) && !it.tamCalcao)));
     if(!nome){ err.textContent = 'Preencha o nome.'; err.style.display='block'; return; }
     if(semTamanho !== -1){ err.textContent = 'Escolha o tamanho do item '+(semTamanho+1)+'.'; err.style.display='block'; return; }
     err.style.display='none';
 
     const itensSalvos = itens.map(it=>({
-      tipo: it.tipo, tamanho: it.tamanho, tamCalcao: it.tipo==='uniforme' ? it.tamCalcao : '',
+      tipo: it.tipo, tamanho: tipoSemTamanho(it.tipo) ? '' : it.tamanho, tamCalcao: tipoComCalcao(it.tipo) ? it.tamCalcao : '',
       costas: it.costas.trim(), numero: it.numero.trim(), valor: TIPOS_PEDIDO[it.tipo].valor
     }));
     const primeiro = itensSalvos[0];
