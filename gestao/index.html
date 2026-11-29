@@ -1025,6 +1025,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
       <div class="sb-title">Alunos</div>
       <button data-view="inscricoes"><span class="ic">📝</span>Inscrições<span class="nav-badge" hidden></span></button>
       <button data-view="elenco"><span class="ic">👥</span>Elenco</button>
+      <button data-view="documentos"><span class="ic">📄</span>Documentos<span class="nav-badge" hidden></span></button>
       <button data-view="aniversarios"><span class="ic">🎂</span>Aniversariantes<span class="nav-badge niver" hidden></span></button>
       <button data-view="desistencias"><span class="ic">🚪</span>Desistências</button>
       <div class="sb-title">Financeiro</div>
@@ -1058,6 +1059,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
       <button data-view="inscricoes">📝 Inscrições<span class="nav-badge" hidden></span></button>
       <button data-view="mensalidades">💳 Mensalidades</button>
       <button data-view="elenco">👥 Elenco</button>
+      <button data-view="documentos">📄 Documentos<span class="nav-badge" hidden></span></button>
       <button data-view="aniversarios">🎂 Aniversários<span class="nav-badge niver" hidden></span></button>
       <button data-view="balanco">💹 Balanço</button>
       <button data-view="pedidos">🛍️ Pedidos</button>
@@ -1787,6 +1789,7 @@ function render(){
   else if(currentView === 'config') main.innerHTML = viewConfig();
   else if(currentView === 'vestiario') main.innerHTML = viewVestiario();
   else if(currentView === 'aniversarios') main.innerHTML = viewAniversarios();
+  else if(currentView === 'documentos') main.innerHTML = viewDocumentos();
   bindViewEvents();
   atualizarBadgeAniversario();
   if(currentView === 'vestiario') bindVestiario();
@@ -2851,6 +2854,97 @@ function viewEscalacao(){
 /* ============================================================
    VIEW: DESISTÊNCIAS
 ============================================================ */
+/* ============================================================
+   VIEW: DOCUMENTOS — quem já mandou RG/CPF e quem falta cobrar
+============================================================ */
+let docFiltroCat = '', docFiltroStatus = 'faltam', docBusca = '';
+function temDocumento(a){ return !!((a.rg||'').trim() || (a.cpf||'').trim()); }
+function atletasParaDocumento(){
+  return DB.atletas.filter(a=>a.status==='ativo' || a.status==='inscricao_pendente');
+}
+function msgCobrancaDocumento(a){
+  const primeiro = (a.nome||'').split(' ')[0];
+  return 'Oi! Tudo bem? Falta o RG ou CPF de ' + primeiro + ' para completar a matrícula na Alleanza. ' +
+    'Pode preencher neste link (leva 1 minuto): ' + (linkInscricaoPublico() ? linkInscricaoPublico().replace('inscricao.html','documentos.html') : '');
+}
+function linkCobrancaDocumento(a){
+  const phone = normalizePhone(a.telefone);
+  if(!phone) return null;
+  return 'https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msgCobrancaDocumento(a));
+}
+function docSetFiltro(campo, valor){
+  if(campo==='cat') docFiltroCat = valor;
+  else if(campo==='status') docFiltroStatus = valor;
+  else docBusca = valor;
+  render();
+  if(campo==='busca'){ const i = document.getElementById('doc-busca'); if(i){ i.focus(); i.setSelectionRange(valor.length, valor.length); } }
+}
+function docCopiarCobranca(){
+  const lista = atletasParaDocumento().filter(a=>!temDocumento(a) && (!docFiltroCat || a.categoria===docFiltroCat));
+  const porResp = {};
+  lista.forEach(a=>{ const r = a.responsavel || '(sem responsável)'; (porResp[r] = porResp[r] || []).push(a.nome); });
+  const txt = 'Falta RG ou CPF:\n' + Object.keys(porResp).sort().map(r=>'• ' + r + ' — ' + porResp[r].join(', ')).join('\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada')).catch(()=>toast('Não consegui copiar'));
+}
+function viewDocumentos(){
+  const todos = atletasParaDocumento();
+  const completos = todos.filter(temDocumento).length;
+  const faltam = todos.length - completos;
+  const pct = todos.length ? Math.round(completos/todos.length*100) : 0;
+  const q = docBusca.trim().toLowerCase();
+  const lista = todos
+    .filter(a=>!docFiltroCat || a.categoria===docFiltroCat)
+    .filter(a=>docFiltroStatus==='todos' || (docFiltroStatus==='faltam' ? !temDocumento(a) : temDocumento(a)))
+    .filter(a=>!q || (a.nome||'').toLowerCase().includes(q) || (a.responsavel||'').toLowerCase().includes(q))
+    .sort((a,b)=>a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome,'pt-BR'));
+  const porCat = CATEGORIAS.map(c=>{
+    const g = todos.filter(a=>a.categoria===c); if(!g.length) return '';
+    const ok = g.filter(temDocumento).length, p = Math.round(ok/g.length*100);
+    return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${c}</span><span style="color:var(--muted)">${ok}/${g.length}</span></div>
+      <div style="height:7px;border-radius:6px;background:rgba(255,255,255,0.08);overflow:hidden"><div style="height:100%;width:${p}%;background:${p===100?'#8fd6a8':'#d4af5f'}"></div></div></div>`;
+  }).join('');
+  const sel = (v,cur)=> v===cur ? 'selected' : '';
+  const rows = lista.map(a=>{
+    const tipos = [a.rg ? 'RG ✓' : '', a.cpf ? 'CPF ✓' : ''].filter(Boolean).join(' · ');
+    const link = linkCobrancaDocumento(a);
+    return `<tr>
+      <td><span class="name-cell" data-edit="${a.id}">${a.nome}</span></td>
+      <td><span class="cat-badge">${a.categoria}</span></td>
+      <td class="resp-cell">${a.responsavel || '—'}</td>
+      <td>${temDocumento(a) ? '<span style="color:#8fd6a8;font-weight:700">'+tipos+'</span>' : '<span style="color:#f0938d;font-weight:700">Falta</span>'}</td>
+      <td>${temDocumento(a) ? '' : (link ? `<a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="${link}">📲 Cobrar</a>` : '<span class="resp-cell">sem telefone</span>')}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <h1 class="view-title">Documentos</h1>
+    <p class="view-sub">Quem já mandou RG ou CPF e quem ainda falta. Os pais enviam pelo link da tela Inscrições; o dado cai na ficha do atleta.</p>
+    <div class="card" style="padding:16px;margin-bottom:14px">
+      <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:baseline">
+        <div><div style="font-size:28px;font-weight:800">${pct}%</div><div class="resp-cell">completos</div></div>
+        <div><strong style="color:#8fd6a8">${completos}</strong> <span class="resp-cell">com documento</span></div>
+        <div><strong style="color:#f0938d">${faltam}</strong> <span class="resp-cell">faltando</span></div>
+      </div>
+      <div style="margin-top:12px">${porCat}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <input id="doc-busca" type="search" placeholder="Buscar atleta ou responsável" value="${docBusca.replace(/"/g,'&quot;')}" oninput="docSetFiltro('busca', this.value)" style="flex:1;min-width:180px">
+      <select onchange="docSetFiltro('cat', this.value)"><option value="">Todas as categorias</option>${CATEGORIAS.map(c=>`<option ${sel(c,docFiltroCat)}>${c}</option>`).join('')}</select>
+      <select onchange="docSetFiltro('status', this.value)">
+        <option value="faltam" ${sel('faltam',docFiltroStatus)}>Faltando</option>
+        <option value="ok" ${sel('ok',docFiltroStatus)}>Com documento</option>
+        <option value="todos" ${sel('todos',docFiltroStatus)}>Todos</option>
+      </select>
+      <button class="btn btn-ghost" onclick="docCopiarCobranca()">📋 Copiar lista de cobrança</button>
+    </div>
+    <div class="table-wrap">
+      <table style="min-width:620px;">
+        <thead><tr><th>Atleta</th><th>Categoria</th><th>Responsável</th><th>Documento</th><th>Ação</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="5"><div class="empty-state">Nenhum atleta neste filtro. 🎉</div></td></tr>`}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 function viewDesistencias(){
   const lista = desistentes().sort((a,b)=>(b.dataDesistencia||'').localeCompare(a.dataDesistencia||''));
   const rows = lista.map(a=>{
@@ -5328,8 +5422,17 @@ function avisarNovasInscricoes(novos){
   }catch(e){ /* navegador sem suporte */ }
 }
 
+function atualizarBadgeDocumentos(){
+  if(!DB) return;
+  const n = atletasParaDocumento().filter(a=>!temDocumento(a)).length;
+  document.querySelectorAll('[data-view="documentos"] .nav-badge').forEach(el=>{
+    el.textContent = n > 99 ? '99+' : String(n); el.hidden = n === 0;
+  });
+}
+
 function atualizarBadgeInscricoes(){
   if(!DB) return;
+  atualizarBadgeDocumentos();
   const n = pendentesInscricao().length;
   document.querySelectorAll('[data-view="inscricoes"] .nav-badge, #tb-bell .nav-badge').forEach(el=>{
     el.textContent = n > 9 ? '9+' : String(n);
@@ -5611,6 +5714,7 @@ iniciarFirebase();
     elenco:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
     aniversarios:'<path d="M4 21h16M5 21v-8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8"/><path d="M5 15.5c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0"/><path d="M12 11V8M12 5.6c.9-.7.9-1.8 0-2.6-.9.8-.9 1.9 0 2.6z"/>',
     escalacao:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    documentos:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
     inscricoes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
     calendario:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     desistencias:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
