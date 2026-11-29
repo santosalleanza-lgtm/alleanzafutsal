@@ -1033,7 +1033,7 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
   <div class="ey"><div class="ey-line"></div><span class="ey-txt">Mais Alleanza</span></div>
   <h2 class="sec-title">Vista, leia e <span class="grad-gold">jogue junto</span></h2>
   <div class="more-g">
-    <div class="more-c" data-reveal="up" onclick="gp('loja')"><div class="mi">👕</div><h3>Loja Alleanza</h3><p>Camiseta Apoiador R$ 110, camiseta de passeio R$ 79,90, porta-chuteira R$ 89,90, caneca e squeeze R$ 49,90. Pedido pelo WhatsApp. *Imagens ilustrativas.</p><span class="go">Ver produtos →</span></div>
+    <div class="more-c" data-reveal="up" onclick="gp('loja')"><div class="mi">👕</div><h3>Loja Alleanza</h3><p>Uniformes de jogo R$ 180, treino R$ 135 e edição especial R$ 230, camisetas, porta-chuteira, caneca e squeeze personalizados. Pedido pelo WhatsApp. *Imagens ilustrativas.</p><span class="go">Ver produtos →</span></div>
     <div class="more-c" data-reveal="up" style="transition-delay:.1s" onclick="gp('ebooks')"><div class="mi">📘</div><h3>5 Ebooks grátis</h3><p>Futsal, desenvolvimento da criança e futsal italiano, mais o Plano do Jogador Alleanza.</p><span class="go">Ler agora →</span></div>
     <div class="more-c" data-reveal="up" style="transition-delay:.2s" onclick="gp('parceiros')"><div class="mi">🤝</div><h3>Parceiros</h3><p>Conheça quem apoia o futsal de base em Alvorada. Siga e fale com eles.</p><span class="go">Conhecer →</span></div>
   </div>
@@ -1493,10 +1493,61 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
   <div class="bc"><a onclick="gp('home')">Início</a><span class="sep">›</span><span class="cur">Loja</span></div>
   <div class="ey"><div class="ey-line"></div><span class="ey-txt">Loja Alleanza</span></div>
   <h1 class="p-title">Vista a <span class="hl">Alleanza</span></h1>
-  <p class="p-sub">Camisetas, porta-chuteira, caneca e squeeze oficiais. Escolha o produto, toque em comprar e finalize o pedido pelo WhatsApp.</p>
+  <p class="p-sub">Uniformes, camisetas, porta-chuteira, caneca e squeeze oficiais. Escolha o produto, toque em comprar e finalize o pedido pelo WhatsApp.</p>
 </div></div>
 <div class="pc">
   <div class="shop-g">
+    <div class="prod" data-reveal="up">
+      <div class="prod-img"><span class="prod-tag">Novo</span><img class="foto" src="img/uniforme-jogo.webp" alt="Uniforme de jogo Alleanza: camisa branca com patrocinadores e faixa tricolor, calção preto" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
+      <div class="prod-body">
+        <h3>Uniforme de Jogo</h3>
+        <p>Camisa branca oficial com os patrocinadores e calção preto, como o time entra em quadra. Nome e número combinados no pedido.</p>
+        <div class="price"><small>R$</small>180</div>
+        <div class="prod-opts">
+          <label>Tamanho
+            <select id="sz-jogo"><option>Infantil 8</option><option>Infantil 10</option><option>Infantil 12</option><option>Infantil 14</option><option>P</option><option selected>M</option><option>G</option><option>GG</option></select>
+          </label>
+          <label>Quantidade
+            <select id="qt-jogo"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          </label>
+        </div>
+        <button class="btn-wpp" onclick="buy('jogo')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
+      </div>
+    </div>
+    <div class="prod" data-reveal="up" style="transition-delay:0.1s">
+      <div class="prod-img"><span class="prod-tag">Edição especial</span><img class="foto" src="img/uniforme-especial.webp" alt="Uniforme edição especial Roma: camisa azul-marinho e dourada com o Coliseu, calção creme e meião" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
+      <div class="prod-body">
+        <h3>Edição Especial Roma</h3>
+        <p>Azul-marinho e dourado com o Coliseu e as cores da Itália, calção creme e meião. Tradição, disciplina e evolução.</p>
+        <div class="price"><small>R$</small>230</div>
+        <div class="prod-opts">
+          <label>Tamanho
+            <select id="sz-especial"><option>Infantil 8</option><option>Infantil 10</option><option>Infantil 12</option><option>Infantil 14</option><option>P</option><option selected>M</option><option>G</option><option>GG</option></select>
+          </label>
+          <label>Quantidade
+            <select id="qt-especial"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          </label>
+        </div>
+        <button class="btn-wpp" onclick="buy('especial')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
+      </div>
+    </div>
+    <div class="prod" data-reveal="up" style="transition-delay:0.2s">
+      <div class="prod-img"><span class="prod-tag">Novo</span><img class="foto" src="img/uniforme-treino.webp" alt="Uniforme de treino Alleanza: camisa e calção cinza com faixas tricolores" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
+      <div class="prod-body">
+        <h3>Uniforme de Treino</h3>
+        <p>Camisa e calção cinza, leves e respiráveis, com "Juntos somos mais fortes" nas costas. Para o dia a dia dos treinos.</p>
+        <div class="price"><small>R$</small>135</div>
+        <div class="prod-opts">
+          <label>Tamanho
+            <select id="sz-treino"><option>Infantil 8</option><option>Infantil 10</option><option>Infantil 12</option><option>Infantil 14</option><option>P</option><option selected>M</option><option>G</option><option>GG</option></select>
+          </label>
+          <label>Quantidade
+            <select id="qt-treino"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          </label>
+        </div>
+        <button class="btn-wpp" onclick="buy('treino')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
+      </div>
+    </div>
     <div class="prod" data-reveal="up">
       <div class="prod-img"><span class="prod-tag">Apoiador</span><img class="shirt" src="img/camiseta-apoiador.webp" alt="Camiseta Apoiador Alleanza preta com detalhes dourados e faixas verde, branca e vermelha" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
       <div class="prod-body">
@@ -1514,11 +1565,11 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
         <button class="btn-wpp" onclick="buy('camiseta')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
       </div>
     </div>
-    <div class="prod" data-reveal="up" style="transition-delay:.1s">
-      <div class="prod-img"><span class="prod-tag">Novo</span><img class="foto" src="img/camiseta-passeio.webp" alt="Camiseta de passeio Alleanza preta com escudo no peito, gola tricolor e punhos dourados" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
+    <div class="prod" data-reveal="up" style="transition-delay:0.1s">
+      <div class="prod-img"><span class="prod-tag">Passeio</span><img class="foto" src="img/camiseta-passeio.webp" alt="Camiseta de passeio Alleanza preta com o aperto de mão marcado e Alleanza dourado nas costas" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
       <div class="prod-body">
         <h3>Camiseta de Passeio</h3>
-        <p>Preta, com escudo no peito, gola nas cores da Itália e detalhes dourados. Para usar nos jogos, viagens e no dia a dia.</p>
+        <p>Preta, com o aperto de mão marcado no tecido, escudo bordado e "Alleanza" dourado nas costas. Para jogos, viagens e o dia a dia.</p>
         <div class="price"><small>R$</small>79<span class="cents">,90</span></div>
         <div class="prod-opts">
           <label>Tamanho
@@ -1531,7 +1582,24 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
         <button class="btn-wpp" onclick="buy('passeio')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
       </div>
     </div>
-    <div class="prod" data-reveal="up" style="transition-delay:.2s">
+    <div class="prod" data-reveal="up" style="transition-delay:0.2s">
+      <div class="prod-img"><span class="prod-tag">Personalizada</span><img class="foto" src="img/camiseta-torcedor.webp" alt="Camiseta de torcedor Alleanza personalizada com a foto dos atletas com a taça" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
+      <div class="prod-body">
+        <h3>Camiseta de Torcedor</h3>
+        <p>Personalizada com a foto da conquista do seu atleta e as cores da Itália. Para a família torcer junto. Envie a foto pelo WhatsApp.</p>
+        <div class="price"><small>R$</small>125</div>
+        <div class="prod-opts">
+          <label>Tamanho
+            <select id="sz-torcedor"><option>Infantil 8</option><option>Infantil 10</option><option>Infantil 12</option><option>Infantil 14</option><option>P</option><option selected>M</option><option>G</option><option>GG</option></select>
+          </label>
+          <label>Quantidade
+            <select id="qt-torcedor"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          </label>
+        </div>
+        <button class="btn-wpp" onclick="buy('torcedor')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
+      </div>
+    </div>
+    <div class="prod" data-reveal="up">
       <div class="prod-img"><span class="prod-tag">Novo</span><img class="foto" src="img/porta-chuteira.webp" alt="Porta-chuteira Alleanza preto com escudo, zíper dourado e faixa tricolor" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
       <div class="prod-body">
         <h3>Porta-chuteira</h3>
@@ -1545,11 +1613,8 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
         <button class="btn-wpp" onclick="buy('portachuteira')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
       </div>
     </div>
-    <div class="prod" data-reveal="up" style="transition-delay:.1s">
-      <div class="prod-img">
-        <span class="prod-tag">Personalizada</span><img class="foto" src="img/caneca.webp" alt="Caneca Alleanza personalizada com a foto do atleta segurando um troféu, nome e número" loading="lazy">
-        <span class="prod-ilus">*Imagem ilustrativa</span>
-      </div>
+    <div class="prod" data-reveal="up" style="transition-delay:0.1s">
+      <div class="prod-img"><span class="prod-tag">Personalizada</span><img class="foto" src="img/caneca.webp" alt="Caneca Alleanza personalizada com a foto do atleta segurando um troféu, nome e número" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
       <div class="prod-body">
         <h3>Caneca Alleanza</h3>
         <p>Uma conquista, uma história, uma caneca única: personalizada com a foto, o nome e o número do atleta, mais o escudo da Alleanza. Envie a foto pelo WhatsApp.</p>
@@ -1562,14 +1627,11 @@ footer{background:var(--ink2);border-top:1px solid var(--b1);padding:40px;}
         <button class="btn-wpp" onclick="buy('caneca')"><svg class="wa-ico"><use href="#wa-i"/></svg>Comprar pelo WhatsApp</button>
       </div>
     </div>
-    <div class="prod" data-reveal="up" style="transition-delay:.2s">
-      <div class="prod-img">
-        <div class="sqz"><div class="sqz-cap"></div><div class="sqz-body"><div class="sqz-logo"><img class="alz-logo" alt=""><span>ALLEANZA</span></div></div></div>
-        <span class="prod-ilus">*Imagem ilustrativa</span>
-      </div>
+    <div class="prod" data-reveal="up" style="transition-delay:0.2s">
+      <div class="prod-img"><span class="prod-tag">Personalizado</span><img class="foto" src="img/squeeze.webp" alt="Squeeze Alleanza personalizado com a foto do atleta, nome e número" loading="lazy"><span class="prod-ilus">*Imagem ilustrativa</span></div>
       <div class="prod-body">
         <h3>Squeeze Alleanza</h3>
-        <p>Squeeze para levar água ao treino. Hidratação é parte do treino, e com o escudo da Alleanza ainda melhor.</p>
+        <p>Squeeze personalizado com a foto, o nome e o número do atleta. Hidratação é parte do treino. Envie a foto pelo WhatsApp.</p>
         <div class="price"><small>R$</small>49<span class="cents">,90</span></div>
         <div class="prod-opts">
           <label>Quantidade
@@ -3340,18 +3402,24 @@ function waLink(msg){ return 'https://wa.me/' + WA_NUM + '?text=' + encodeURICom
 
 // ─── Loja ─────────────────────────────────────────────────────
 const PRODUTOS = {
+  jogo:     { nome: 'Uniforme de Jogo Alleanza (camisa + calção)', preco: 180, tamanho: true },
+  especial: { nome: 'Uniforme Edição Especial Roma (camisa, calção e meião)', preco: 230, tamanho: true },
+  treino:   { nome: 'Uniforme de Treino Alleanza (camisa + calção)', preco: 135, tamanho: true },
   camiseta: { nome: 'Camiseta Apoiador Alleanza', preco: 110, tamanho: true },
   passeio:  { nome: 'Camiseta de Passeio Alleanza', preco: 79.90, tamanho: true },
+  torcedor: { nome: 'Camiseta de Torcedor personalizada com foto', preco: 125, tamanho: true, foto: true },
   portachuteira: { nome: 'Porta-chuteira Alleanza', preco: 89.90 },
-  caneca:   { nome: 'Caneca Alleanza', preco: 49.90 },
-  squeeze:  { nome: 'Squeeze Alleanza', preco: 49.90 }
+  caneca:   { nome: 'Caneca Alleanza personalizada', preco: 49.90, foto: true },
+  squeeze:  { nome: 'Squeeze Alleanza personalizado', preco: 49.90, foto: true }
 };
 function buy(id){
   const p = PRODUTOS[id];
   const qt = parseInt(document.getElementById('qt-' + id).value, 10) || 1;
   let msg = 'Olá! Quero comprar na Loja Alleanza:\n• ' + qt + 'x ' + p.nome;
   if (p.tamanho) msg += ' (tamanho ' + document.getElementById('sz-' + id).value + ')';
-  msg += '\nTotal: R$ ' + (p.preco * qt).toFixed(2).replace('.', ',') + '\n\nComo faço o pagamento e a retirada?';
+  msg += '\nTotal: R$ ' + (p.preco * qt).toFixed(2).replace('.', ',');
+  if (p.foto) msg += '\n\nVou enviar a foto (e o nome/número, se quiser) para a personalização.';
+  msg += '\n\nComo faço o pagamento e a retirada?';
   window.open(waLink(msg), '_blank');
 }
 
