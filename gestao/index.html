@@ -2923,6 +2923,75 @@ function docCopiarCobranca(){
   const txt = 'Falta RG ou CPF:\n' + Object.keys(porResp).sort().map(r=>'• ' + r + ' — ' + porResp[r].join(', ')).join('\n');
   navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada')).catch(()=>toast('Não consegui copiar'));
 }
+/* ---------- Exportar lista por categoria (nome, nascimento, RG/CPF) ---------- */
+let docExportCat = '';
+function listaExportDocs(cat){
+  return ativos()
+    .filter(a=>!cat || a.categoria===cat)
+    .sort((a,b)=>CATEGORIAS.indexOf(a.categoria)-CATEGORIAS.indexOf(b.categoria) || a.nome.localeCompare(b.nome,'pt-BR'));
+}
+function fmtCPF(c){ const d=(c||'').replace(/\D/g,''); return d.length===11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : (c||''); }
+function nomeArquivoDocs(cat){ return 'alleanza_lista_' + (cat ? cat.toLowerCase() : 'todas-categorias') + '_' + new Date().toISOString().slice(0,10); }
+function exportarListaDocsCSV(cat){
+  const lista = listaExportDocs(cat);
+  if(!lista.length){ alert('Nenhum atleta ativo nesta categoria.'); return; }
+  // ; e BOM: abre certo no Excel em português; ="..." mantém zeros à esquerda do RG/CPF
+  const cel = v => '"' + String(v==null?'':v).replace(/"/g,'""') + '"';
+  const txt = v => v ? '="' + String(v).replace(/"/g,'') + '"' : '';
+  const linhas = [['Categoria','Nome completo','Data de nascimento','RG','CPF'].map(cel).join(';')]
+    .concat(lista.map(a=>[cel(a.categoria), cel(a.nome), cel(a.nascimento||''), txt(a.rg||''), txt(fmtCPF(a.cpf))].join(';')));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = nomeArquivoDocs(cat) + '.csv';
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  logAcao('Documentos', 'Lista exportada (planilha): ' + (cat || 'todas as categorias') + ' — ' + lista.length + ' atleta(s)');
+  saveDB();
+}
+function imprimirListaDocs(cat){
+  const lista = listaExportDocs(cat);
+  if(!lista.length){ alert('Nenhum atleta ativo nesta categoria.'); return; }
+  const esc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const cats = CATEGORIAS.filter(c=>lista.some(a=>a.categoria===c));
+  const blocos = cats.map(c=>{
+    const g = lista.filter(a=>a.categoria===c);
+    return `<h2>${esc(c)} <small>${g.length} atleta(s)</small></h2>
+      <table><thead><tr><th>#</th><th>Nome completo</th><th>Nascimento</th><th>RG</th><th>CPF</th></tr></thead>
+      <tbody>${g.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.nome)}</td><td>${esc(a.nascimento||'—')}</td><td>${esc(a.rg||'—')}</td><td>${esc(fmtCPF(a.cpf)||'—')}</td></tr>`).join('')}</tbody></table>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if(!w){ alert('O navegador bloqueou a janela. Libere pop-ups para este site e tente de novo.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nomeArquivoDocs(cat))}</title>
+    <style>body{font-family:Arial,sans-serif;color:#111;margin:24px;} h1{font-size:18px;margin:0 0 2px;} .sub{font-size:12px;color:#555;margin-bottom:14px;}
+    h2{font-size:15px;margin:18px 0 6px;border-bottom:2px solid #c9a24a;padding-bottom:3px;} h2 small{font-weight:normal;color:#666;font-size:12px;}
+    table{width:100%;border-collapse:collapse;font-size:12.5px;} th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;} th{background:#f2ead6;}
+    td:first-child{width:28px;text-align:center;} tr{page-break-inside:avoid;} @media print{ .noprint{display:none;} body{margin:10mm;} }</style></head>
+    <body><button class="noprint" onclick="window.print()" style="float:right;padding:8px 14px;">🖨️ Imprimir / Salvar PDF</button>
+    <h1>Alleanza Escola de Futsal — Lista de atletas</h1>
+    <div class="sub">${esc(cat || 'Todas as categorias')} · gerada em ${new Date().toLocaleDateString('pt-BR')} · ${lista.length} atleta(s)</div>
+    ${blocos}<script>setTimeout(function(){ window.print(); }, 400);<\/script></body></html>`);
+  w.document.close();
+  logAcao('Documentos', 'Lista impressa: ' + (cat || 'todas as categorias') + ' — ' + lista.length + ' atleta(s)');
+  saveDB();
+}
+function cardExportDocs(){
+  const lista = listaExportDocs(docExportCat);
+  const semDoc = lista.filter(a=>!temDocumento(a)).length;
+  const semNasc = lista.filter(a=>!a.nascimento).length;
+  return `
+    <div class="card" style="padding:16px;margin-bottom:14px">
+      <strong style="font-size:14px;">⬇ Exportar lista por categoria</strong>
+      <div class="resp-cell" style="margin:3px 0 12px;">Nome completo, data de nascimento, RG e CPF dos atletas ativos — para inscrição em competições.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="doc-export-cat"><option value="">Todas as categorias</option>${CATEGORIAS.map(c=>`<option ${c===docExportCat?'selected':''}>${c}</option>`).join('')}</select>
+        <button class="btn btn-gold" id="doc-export-csv">📊 Planilha (Excel)</button>
+        <button class="btn btn-ghost" id="doc-export-print">🖨️ Imprimir / PDF</button>
+        <span class="resp-cell">${lista.length} atleta(s)${semDoc ? ` · <span style="color:#f0938d">${semDoc} sem RG/CPF</span>` : ''}${semNasc ? ` · <span style="color:#f0938d">${semNasc} sem nascimento</span>` : ''}</span>
+      </div>
+    </div>`;
+}
+
 function viewDocumentos(){
   const todos = atletasParaDocumento();
   const completos = todos.filter(temDocumento).length;
@@ -2947,8 +3016,9 @@ function viewDocumentos(){
     return `<tr>
       <td><span class="name-cell" data-edit="${a.id}">${a.nome}</span></td>
       <td><span class="cat-badge">${a.categoria}</span></td>
+      <td class="resp-cell">${a.nascimento || '—'}</td>
       <td class="resp-cell">${a.responsavel || '—'}</td>
-      <td>${temDocumento(a) ? '<span style="color:#8fd6a8;font-weight:700">'+tipos+'</span>' : '<span style="color:#f0938d;font-weight:700">Falta</span>'}</td>
+      <td>${temDocumento(a) ? '<span style="color:#8fd6a8;font-weight:700">'+[a.rg ? 'RG '+a.rg : '', a.cpf ? 'CPF '+fmtCPF(a.cpf) : ''].filter(Boolean).join(' · ')+'</span>' : '<span style="color:#f0938d;font-weight:700">Falta</span>'}</td>
       <td>${temDocumento(a) ? '' : (link ? `<a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="${link}">📲 Cobrar</a>` : '<span class="resp-cell">sem telefone</span>')}</td>
     </tr>`;
   }).join('');
@@ -2963,6 +3033,7 @@ function viewDocumentos(){
       </div>
       <div style="margin-top:12px">${porCat}</div>
     </div>
+    ${cardExportDocs()}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
       <input id="doc-busca" type="search" placeholder="Buscar atleta ou responsável" value="${docBusca.replace(/"/g,'&quot;')}" oninput="docSetFiltro('busca', this.value)" style="flex:1;min-width:180px">
       <select onchange="docSetFiltro('cat', this.value)"><option value="">Todas as categorias</option>${CATEGORIAS.map(c=>`<option ${sel(c,docFiltroCat)}>${c}</option>`).join('')}</select>
@@ -2975,8 +3046,8 @@ function viewDocumentos(){
     </div>
     <div class="table-wrap">
       <table style="min-width:620px;">
-        <thead><tr><th>Atleta</th><th>Categoria</th><th>Responsável</th><th>Documento</th><th>Ação</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="5"><div class="empty-state">Nenhum atleta neste filtro. 🎉</div></td></tr>`}</tbody>
+        <thead><tr><th>Atleta</th><th>Categoria</th><th>Nascimento</th><th>Responsável</th><th>Documento</th><th>Ação</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6"><div class="empty-state">Nenhum atleta neste filtro. 🎉</div></td></tr>`}</tbody>
       </table>
     </div>
   `;
@@ -3990,6 +4061,14 @@ function bindViewEvents(){
   document.querySelectorAll('[data-edit-mes-bal]').forEach(el=>{
     el.addEventListener('click', ()=> openEditMesBalanco(el.dataset.editMesBal));
   });
+
+  // ---- Documentos: exportação ----
+  const selDocExp = document.getElementById('doc-export-cat');
+  if(selDocExp) selDocExp.addEventListener('change', e=>{ docExportCat = e.target.value; render(); });
+  const btnDocCsv = document.getElementById('doc-export-csv');
+  if(btnDocCsv) btnDocCsv.addEventListener('click', ()=>exportarListaDocsCSV(docExportCat));
+  const btnDocPrint = document.getElementById('doc-export-print');
+  if(btnDocPrint) btnDocPrint.addEventListener('click', ()=>imprimirListaDocs(docExportCat));
 
   // ---- Aniversariantes ----
   document.querySelectorAll('[data-ir-aniversarios]').forEach(el=>el.addEventListener('click', ()=>setView('aniversarios')));
