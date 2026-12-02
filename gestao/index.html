@@ -946,6 +946,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
 .nav-badge.niver{background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0a1729;box-shadow:0 0 0 3px rgba(212,175,95,0.2);}
 .vst-caminho{font-style:normal;font-size:10.5px;color:#7dc4e0;margin-left:3px;}
 .preco-ped{width:96px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:7px 9px;color:var(--cream);font-size:14px;}
+.sel-ano-mensal{font-weight:700;}
 </style>
 </head>
 <body>
@@ -1134,22 +1135,45 @@ const LOGO_ALLEANZA = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 document.querySelectorAll('[data-app-logo]').forEach(function(img){ img.src = LOGO_ALLEANZA; });
 ['app-favicon','app-touch-icon'].forEach(function(id){ var l = document.getElementById(id); if(l) l.href = LOGO_ALLEANZA; });
 
-const MESES = [
+/* Meses letivos: fevereiro a dezembro, em mais de um ano.
+   As mensalidades de 2026 guardam a chave curta ('fev', 'dez'...), como
+   sempre foi; a partir de 2027 a chave leva o ano ('2027-fev'). Assim os
+   dados antigos continuam valendo e cada ano tem os seus pagamentos. */
+const MESES_LETIVOS = [
   {key:'fev', label:'Fev'}, {key:'mar', label:'Mar'}, {key:'abr', label:'Abr'},
   {key:'mai', label:'Mai'}, {key:'jun', label:'Jun'}, {key:'jul', label:'Jul'},
   {key:'ago', label:'Ago'}, {key:'set', label:'Set'}, {key:'out', label:'Out'},
-  {key:'nov', label:'Nov'}
+  {key:'nov', label:'Nov'}, {key:'dez', label:'Dez'}
 ];
-/* Mês de referência do painel: calculado a partir da data real do
-   aparelho, não fixo — assim o Dashboard e a Verificação por mês sempre
-   abrem no mês em que o arquivo está sendo usado. O ano letivo vai de
-   fev a nov; se o arquivo for aberto em jan/dez (recesso), cai no mês
-   letivo mais próximo (fev ou nov). */
+const MAPA_MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const ANO_BASE_MENSAL = 2026;
+const ANOS_MENSALIDADE = [2026, 2027];
+function chaveMes(ano, mes){ return Number(ano) === ANO_BASE_MENSAL ? mes : ano + '-' + mes; }
+function anoEMesDaChave(key){
+  const m = /^(\d{4})-([a-z]{3})$/.exec(key || '');
+  return m ? { ano: Number(m[1]), mes: m[2] } : { ano: ANO_BASE_MENSAL, mes: key };
+}
+function ordemChave(key){ const r = anoEMesDaChave(key); return r.ano*12 + MAPA_MESES.indexOf(r.mes); }
+function ordemData(iso){ const d = new Date(iso+'T00:00:00'); return d.getFullYear()*12 + d.getMonth(); }
+function mesesDoAno(ano){ return MESES_LETIVOS.map(m=>({ key: chaveMes(ano, m.key), label: m.label, mes: m.key, ano: Number(ano) })); }
+function labelChave(key){ const r = anoEMesDaChave(key); const m = MESES_LETIVOS.find(x=>x.key===r.mes); return (m ? m.label : r.mes) + '/' + r.ano; }
+const ANO_HOJE = new Date().getFullYear();
+let anoMensal = Math.min(Math.max(ANO_HOJE, ANOS_MENSALIDADE[0]), ANOS_MENSALIDADE[ANOS_MENSALIDADE.length-1]);
+let MESES = mesesDoAno(anoMensal);
+/* Mês de referência: o mês real do aparelho (janeiro cai em fevereiro). */
 function calcularMesAtual(){
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  const key = mapa[new Date().getMonth()];
-  if(MESES.some(m=>m.key===key)) return key;
-  return key==='jan' ? 'fev' : 'nov';
+  let mes = MAPA_MESES[new Date().getMonth()];
+  if(mes === 'jan') mes = 'fev';
+  return chaveMes(anoMensal, mes);
+}
+function trocarAnoMensal(ano){
+  anoMensal = Number(ano);
+  MESES = mesesDoAno(anoMensal);
+  mesSelecionado = anoMensal === ANO_HOJE ? calcularMesAtual() : MESES[0].key;
+  render();
+}
+function seletorAnoMensal(id){
+  return `<select id="${id}" class="sel-ano-mensal" title="Ano">${ANOS_MENSALIDADE.map(a=>`<option value="${a}" ${a===anoMensal?'selected':''}>${a}</option>`).join('')}</select>`;
 }
 const MES_ATUAL = calcularMesAtual();
 const CATEGORIAS = ['SUB7','SUB9','SUB11','SUB13','SUB15'];
@@ -1462,8 +1486,8 @@ function calcReceitaViva(mesKey){
   return pagos * DB.valorMensalidade;
 }
 function receitaMensalidadesBalanco(ano, mesKey){
-  if(ano==='2026' && mesKey!=='dez' && MESES.some(m=>m.key===mesKey)){
-    return calcReceitaViva(mesKey);
+  if(receitaEhAoVivo(ano, mesKey)){
+    return calcReceitaViva(chaveMes(Number(ano), mesKey));
   }
   const m = DB.balanco[ano] && DB.balanco[ano].meses[mesKey];
   return m ? m.receitaManual : 0;
@@ -1483,7 +1507,7 @@ function despesasBalanco(ano, mesKey){
   return m ? m.despesas : [];
 }
 function receitaEhAoVivo(ano, mesKey){
-  return ano==='2026' && mesKey!=='dez' && MESES.some(m=>m.key===mesKey);
+  return Number(ano) >= ANO_BASE_MENSAL && MESES_LETIVOS.some(m=>m.key===mesKey);
 }
 
 const STORAGE_KEY = 'alleanzaPainelDB_v1'; // cache local — usado como fallback se o Firebase não estiver configurado, e como cópia de segurança extra
@@ -1497,6 +1521,15 @@ function seedDBFresh(){
 function migrarDB(parsed){
   if(!parsed.balanco){ parsed.balanco = seedBalanco(); }
   else { parsed.balanco = migrarBalanco(parsed.balanco); }
+  // um ano de balanço para cada ano de mensalidade (ex.: 2027)
+  ANOS_MENSALIDADE.forEach(ano=>{
+    const k = String(ano);
+    if(!parsed.balanco[k]){
+      const meses = {};
+      MESES_BAL.forEach(m=>{ meses[m.key] = { receitaManual:0, outrasReceitas:0, despesas:[] }; });
+      parsed.balanco[k] = { outroLabel:'Quadra', meses };
+    }
+  });
   if(!parsed.valorMensalidade) parsed.valorMensalidade = 90;
   if(!parsed.valorMatricula) parsed.valorMatricula = 75;
   if(!parsed.atletas) parsed.atletas = [];
@@ -1724,29 +1757,22 @@ function toast(msg){
   window._toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
 }
 
-/* Em que mês (chave de MESES) o atleta se inscreveu, a partir de
-   dataInscricao. Retorna null se a data cair fora do ano letivo
-   (jan/dez) ou não existir — nesse caso nenhum mês é bloqueado. */
+/* Mês (chave) em que uma data cai, no ano dela. */
 function mesKeyDaData(iso){
   if(!iso) return null;
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  return mapa[new Date(iso+'T00:00:00').getMonth()];
+  const d = new Date(iso+'T00:00:00');
+  return chaveMes(d.getFullYear(), MAPA_MESES[d.getMonth()]);
 }
+/* Meses antes da inscrição não contam (comparando ano e mês). */
 function atletaAindaNaoInscrito(atleta, mesKey){
-  const mesInsc = mesKeyDaData(atleta.dataInscricao);
-  const idxInsc = MESES.findIndex(m=>m.key===mesInsc);
-  const idxAlvo = MESES.findIndex(m=>m.key===mesKey);
-  if(idxInsc===-1 || idxAlvo===-1) return false;
-  return idxAlvo < idxInsc;
+  if(!atleta.dataInscricao) return false;
+  return ordemChave(mesKey) < ordemData(atleta.dataInscricao);
 }
 /* Depois do mês da desistência, o que não foi pago deixa de contar como
    pendente (o aluno saiu). O que já foi pago continua valendo. */
 function atletaJaSaiu(atleta, mesKey){
   if(atleta.status !== 'desistente' || !atleta.dataDesistencia) return false;
-  const idxSaida = MESES.findIndex(m=>m.key===mesKeyDaData(atleta.dataDesistencia));
-  const idxAlvo = MESES.findIndex(m=>m.key===mesKey);
-  if(idxSaida===-1 || idxAlvo===-1) return false;
-  return idxAlvo > idxSaida;
+  return ordemChave(mesKey) > ordemData(atleta.dataDesistencia);
 }
 function statusMesAtleta(atleta, mesKey){
   if(atleta.bolsista) return 'BOLSA';
@@ -1975,6 +2001,7 @@ function viewDashboard(){
     ${bannerAniversarioHoje()}
 
     <div class="toolbar">
+      ${seletorAnoMensal('ano-dashboard')}
       <select id="mes-dashboard">
         ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
       </select>
@@ -2166,11 +2193,14 @@ function viewVerificacaoMes(){
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
         <div>
           <strong style="font-size:15px;">Verificação por mês</strong>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Todos os atletas ativos, organizados por status em ${mesObj.label}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Todos os atletas ativos, organizados por status em ${mesObj.label}/${mesObj.ano}</div>
         </div>
-        <select id="mes-verificacao">
-          ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
-        </select>
+        <div style="display:flex;gap:8px;">
+          ${seletorAnoMensal('ano-verificacao')}
+          <select id="mes-verificacao">
+            ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <div class="toolbar" style="margin-bottom:16px;">
         <input type="text" id="busca-mensal" placeholder="Buscar atleta..." value="${filtroBusca}">
@@ -2272,7 +2302,7 @@ function viewBalanco(){
       </select>
     </div>
 
-    ${anoBalanco==='2026' ? `<div class="note-box">⚠️ Meses marcados com <strong style="color:var(--gold-light)">● ao vivo</strong> puxam a receita de mensalidades direto da aba Mensalidades — pagamentos/isenções marcados lá atualizam o saldo aqui automaticamente. "Outras receitas" (editável por mês) soma-se a isso.</div>` : ''}
+    ${Number(anoBalanco) >= ANO_BASE_MENSAL ? `<div class="note-box">⚠️ Meses marcados com <strong style="color:var(--gold-light)">● ao vivo</strong> puxam a receita de mensalidades direto da aba Mensalidades — pagamentos/isenções marcados lá atualizam o saldo aqui automaticamente. "Outras receitas" (editável por mês) soma-se a isso.</div>` : ''}
 
     <div class="grid-kpi">
       <div class="kpi accent-green"><div class="kpi-ic">💰</div><div class="kpi-val">${fmtBRL(totalReceita)}</div><div class="kpi-label">Receita no ano</div></div>
@@ -3921,6 +3951,7 @@ function bindViewEvents(){
   if(fcTabela) fcTabela.addEventListener('change', e=>{ filtroCategoria = e.target.value; render(); });
   const fs = document.getElementById('filtro-status-mes');
   if(fs) fs.addEventListener('change', e=>{ filtroStatusMensal = e.target.value; render(); });
+  document.querySelectorAll('.sel-ano-mensal').forEach(sel=>sel.addEventListener('change', e=>trocarAnoMensal(e.target.value)));
   const mesVerif = document.getElementById('mes-verificacao');
   if(mesVerif) mesVerif.addEventListener('change', e=>{ mesSelecionado = e.target.value; render(); });
   const detMatriz = document.getElementById('detalhes-matriz');
@@ -4588,7 +4619,7 @@ function sugerirCategoria(idade){
 function openAcaoMes(atletaId, mes){
   const a = DB.atletas.find(x=>x.id===atletaId);
   if(!a) return;
-  const mesLabel = (MESES.find(m=>m.key===mes)||{}).label || mes;
+  const mesLabel = labelChave(mes);
   const atual = classeStatusMes(statusMesAtleta(a, mes));
   const motivoAtual = (a.isencoes||{})[mes] || '';
   const rotuloAtual = {pago:'Pago', pendente:'Pendente', isento:'Isento'}[atual] || atual;
@@ -5620,10 +5651,12 @@ function cartaoLinkInscricao(){
 function openAprovarInscricao(id){
   const a = DB.atletas.find(x=>x.id===id);
   if(!a) return;
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const anoInsc = Number((a.dataEnvioInscricao || a.dataInscricao || dataISOlocal(new Date())).slice(0,4));
+  // opções: do ano da ficha até o último ano do painel
+  const opcoesMes = ANOS_MENSALIDADE.filter(y=>y >= Math.min(anoInsc, ANOS_MENSALIDADE[ANOS_MENSALIDADE.length-1])).flatMap(y=>mesesDoAno(y));
   const mesInsc = mesKeyDaData(a.dataInscricao);
-  let idxPadrao = MESES.findIndex(m=>m.key===mesInsc);
-  if(idxPadrao === -1) idxPadrao = mesInsc === 'dez' ? MESES.length - 1 : 0;
+  let idxPadrao = opcoesMes.findIndex(m=>m.key===mesInsc);
+  if(idxPadrao === -1) idxPadrao = Math.max(0, opcoesMes.findIndex(m=>ordemChave(m.key) >= ordemData(a.dataInscricao || dataISOlocal(new Date()))));
   const linha = (rotulo, valor)=> valor ? `<div class="ficha-linha"><span>${rotulo}</span><strong>${valor}</strong></div>` : '';
   const tel = a.telefone ? a.telefone.replace(/^55(?=\d{10,11}$)/, '') : '';
   openModal(`
@@ -5648,7 +5681,7 @@ function openAprovarInscricao(id){
       </div>
       <div class="field">
         <label>Começa a pagar em</label>
-        <select id="ap-mes">${MESES.map((m,i)=>`<option value="${m.key}" ${i===idxPadrao?'selected':''}>${m.label}</option>`).join('')}</select>
+        <select id="ap-mes">${opcoesMes.map((m,i)=>`<option value="${m.key}" ${i===idxPadrao?'selected':''}>${m.label}/${m.ano}</option>`).join('')}</select>
       </div>
     </div>
     <div class="check-row">
@@ -5678,11 +5711,11 @@ function openAprovarInscricao(id){
   });
   document.getElementById('ap-aprovar').addEventListener('click', ()=>{
     const mesKey = document.getElementById('ap-mes').value;
-    const mesLabel = MESES.find(m=>m.key===mesKey).label;
+    const mesLabel = labelChave(mesKey);
     const bolsista = document.getElementById('ap-bolsista').checked;
-    const ano = (a.dataEnvioInscricao || dataISOlocal(new Date())).slice(0,4);
+    const am = anoEMesDaChave(mesKey);
     a.categoria = document.getElementById('ap-categoria').value;
-    a.dataInscricao = ano + '-' + String(mapa.indexOf(mesKey)+1).padStart(2,'0') + '-01';
+    a.dataInscricao = am.ano + '-' + String(MAPA_MESES.indexOf(am.mes)+1).padStart(2,'0') + '-01';
     a.bolsista = bolsista;
     a.status = 'ativo';
     delete a.novaInscricao;
