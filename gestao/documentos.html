@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#060f1d">
+<meta name="robots" content="noindex, nofollow">
+<title>Documentos do aluno — Alleanza Escola de Futsal</title>
+<meta name="description" content="Envio de documentos do aluno">
+<meta property="og:title" content="Documentos do aluno — Alleanza Escola de Futsal">
+<meta property="og:description" content="Envie o nome e o RG ou CPF do aluno. Leva 1 minuto.">
+<meta property="og:image" content="logo.jpg">
+<link rel="icon" href="logo.jpg">
+<link rel="apple-touch-icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy-deep:#060f1d;
+  --navy:#0a1d36;
+  --gold:#d4af5f;
+  --gold-light:#ecd393;
+  --gold-deep:#a88334;
+  --cream:#f3efe6;
+  --muted:rgba(240,236,226,0.6);
+  --hairline:rgba(255,255,255,0.09);
+  --erro:#f0938d;
+  --ok:#8fd6a8;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;}
+html{-webkit-font-smoothing:antialiased;background:#060f1d;}
+body{
+  margin:0;min-height:100vh;
+  font-family:'Inter',sans-serif;color:var(--cream);
+  background:
+    radial-gradient(800px 480px at 50% -10%, rgba(212,175,95,0.16), transparent 70%),
+    linear-gradient(180deg,#071426 0%, var(--navy-deep) 70%);
+  background-repeat:no-repeat;
+}
+.wrap{max-width:560px;margin:0 auto;padding:max(28px, env(safe-area-inset-top)) 16px 48px;}
+header{text-align:center;margin-bottom:22px;}
+.logo{width:88px;height:88px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px rgba(212,175,95,0.55), 0 14px 40px -10px rgba(212,175,95,0.5);}
+h1{font-family:'Playfair Display',serif;font-weight:800;font-size:26px;margin:16px 0 4px;letter-spacing:.5px;}
+.kicker{font-size:10.5px;letter-spacing:3px;text-transform:uppercase;color:var(--gold-light);font-weight:700;}
+.intro{font-size:14px;color:var(--muted);line-height:1.6;margin:10px auto 0;max-width:420px;}
+
+.card{
+  background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.018));
+  border:1px solid var(--hairline);border-radius:20px;padding:22px 18px;margin-bottom:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.05), 0 20px 50px -24px rgba(0,0,0,0.7);
+}
+.card h2{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;margin:0 0 16px;}
+.card h2 .n{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0a1729;font-size:12.5px;font-weight:800;}
+.field{margin-bottom:14px;}
+.field:last-child{margin-bottom:0;}
+label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:rgba(240,236,226,0.85);}
+label .req{color:var(--gold-light);}
+label .opt{color:var(--muted);font-weight:500;}
+input, select, textarea{
+  width:100%;font-family:'Inter',sans-serif;font-size:16px;color:var(--cream);
+  background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.12);border-radius:12px;
+  padding:12px 14px;outline:none;transition:border-color .2s var(--ease), box-shadow .2s var(--ease);
+  -webkit-appearance:none;appearance:none;
+}
+input[type=date]{min-height:48px;}
+select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9'><path d='M1 1l6 6 6-6' stroke='%23ecd393' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px;}
+select option{background:#0d2442;color:var(--cream);}
+textarea{min-height:84px;resize:vertical;}
+input:focus, select:focus, textarea:focus{border-color:rgba(212,175,95,0.65);box-shadow:0 0 0 3px rgba(212,175,95,0.25);}
+input::placeholder, textarea::placeholder{color:rgba(240,236,226,0.35);}
+.invalido{border-color:rgba(240,147,141,0.8) !important;box-shadow:0 0 0 3px rgba(240,147,141,0.18) !important;}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+.row:last-child{margin-bottom:0;}
+.row .field{margin-bottom:0;}
+@media (max-width:480px){ .row{grid-template-columns:1fr;} }
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--hairline);cursor:pointer;}
+.check:first-child{border-top:none;padding-top:0;}
+.check input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:var(--gold);-webkit-appearance:auto;appearance:auto;}
+.check span{font-size:13.5px;line-height:1.55;color:rgba(240,236,226,0.85);}
+.opcao{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;margin-bottom:10px;cursor:pointer;transition:border-color .2s var(--ease), background .2s var(--ease);}
+.opcao:last-of-type{margin-bottom:0;}
+.opcao input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:var(--gold);-webkit-appearance:auto;appearance:auto;}
+.opcao b{display:block;font-size:14.5px;margin-bottom:3px;}
+.opcao small{display:block;font-size:12.5px;line-height:1.5;color:var(--muted);}
+.opcao.on{border-color:rgba(212,175,95,0.7);background:rgba(212,175,95,0.08);}
+.opcao.falta{border-color:rgba(240,147,141,0.8);}
+.pix{display:none;margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,0.25);border:1px dashed rgba(212,175,95,0.5);font-size:13px;line-height:1.55;}
+.pix code{font-family:inherit;font-weight:700;color:var(--gold-light);word-break:break-all;}
+.pix button{margin-top:8px;background:rgba(212,175,95,0.16);color:var(--gold-light);border:1px solid rgba(212,175,95,0.45);border-radius:10px;padding:8px 12px;font:600 13px 'Inter',sans-serif;cursor:pointer;}
+.reserva{display:none;margin-top:12px;}
+.redir{font-size:13px;color:var(--gold-light);margin:-6px 0 18px;}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;}
+.erro-box{display:none;background:rgba(198,54,47,0.12);border:1px solid rgba(198,54,47,0.4);color:var(--erro);
+  border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;margin-bottom:14px;}
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;text-align:center;
+  border:none;border-radius:14px;padding:16px 20px;cursor:pointer;
+  font-family:'Inter',sans-serif;font-size:15.5px;font-weight:800;letter-spacing:.3px;
+  background:linear-gradient(135deg,var(--gold-light) 0%,var(--gold) 45%,var(--gold-deep) 100%);color:#0a1729;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 12px 30px -10px rgba(212,175,95,0.75);
+  transition:transform .15s var(--ease), filter .2s var(--ease);
+}
+.btn:active{transform:translateY(1px);}
+.btn:disabled{opacity:.65;cursor:wait;}
+.btn-sec{background:rgba(255,255,255,0.06);color:var(--cream);border:1px solid var(--hairline);box-shadow:none;margin-top:10px;font-weight:700;}
+.privacidade{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.6;margin-top:14px;}
+.sucesso{display:none;text-align:center;padding:34px 22px;}
+.sucesso .ic{width:72px;height:72px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;
+  background:rgba(46,125,79,0.18);border:1px solid rgba(143,214,168,0.45);color:var(--ok);}
+.sucesso h2{justify-content:center;font-family:'Playfair Display',serif;font-size:23px;margin-bottom:8px;}
+.sucesso p{font-size:14px;color:var(--muted);line-height:1.65;margin:0 0 20px;}
+footer{text-align:center;font-size:11px;color:rgba(240,236,226,0.35);margin-top:22px;}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
+</style>
+<style>.ajuda{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}.carregando{font-size:13px;color:var(--muted)}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.jpg" alt="Alleanza Escola de Futsal" class="logo">
+    <div class="kicker" style="margin-top:16px;">Alleanza Escola de Futsal</div>
+    <h1>Documentos do aluno</h1>
+    <p class="intro">Informe seu nome, escolha a categoria e o nome do aluno e digite o RG ou o CPF. Leva 1 minuto.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <div class="card">
+      <h2><span class="n">1</span>Responsável</h2>
+      <div class="field">
+        <label for="responsavel">Nome completo do responsável <span class="req">*</span></label>
+        <input id="responsavel" autocomplete="name" maxlength="120" required placeholder="Nome e sobrenome">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span>Aluno</h2>
+      <div class="field">
+        <label for="categoria">Categoria <span class="req">*</span></label>
+        <select id="categoria" required><option value="">Carregando…</option></select>
+      </div>
+      <div class="field">
+        <label for="aluno">Nome do aluno <span class="req">*</span></label>
+        <select id="aluno" required disabled><option value="">Escolha a categoria primeiro</option></select>
+        <div class="ajuda" id="ajuda-aluno">Não achou o nome? Fale com a Alleanza pelo WhatsApp.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span>Documento do aluno</h2>
+      <div class="row">
+        <div class="field">
+          <label for="tipo">Documento <span class="req">*</span></label>
+          <select id="tipo" required>
+            <option value="">Selecione</option>
+            <option value="RG">RG</option>
+            <option value="CPF">CPF</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="numero">Número <span class="req">*</span></label>
+          <input id="numero" inputmode="numeric" autocomplete="off" maxlength="20" required placeholder="Só os números">
+        </div>
+      </div>
+    </div>
+
+    <div class="hp" aria-hidden="true"><label for="site">Site</label><input id="site" tabindex="-1" autocomplete="off"></div>
+    <div class="erro-box" id="erro-box"></div>
+    <button class="btn" id="enviar" type="submit">Enviar documento</button>
+    <p class="privacidade">🔒 Os dados são usados somente pela Alleanza Escola de Futsal para a matrícula do aluno.</p>
+  </form>
+
+  <div class="card sucesso" id="sucesso">
+    <div class="ic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>Recebido!</h2>
+    <p id="sucesso-txt">Os dados foram enviados para a Alleanza.</p>
+    <button class="btn" id="btn-outro" type="button">Enviar para outro aluno</button>
+    <a class="btn btn-sec" id="btn-whats" href="#" target="_blank" rel="noopener">Falar com a Alleanza no WhatsApp</a>
+  </div>
+
+  <footer>Alleanza Escola de Futsal · Porto Alegre/RS</footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBvqWOksEDd9T3lOuiajqmbczv54Czf1Dk",
+  authDomain: "alleanza-c6a68.firebaseapp.com",
+  projectId: "alleanza-c6a68",
+  storageBucket: "alleanza-c6a68.firebasestorage.app",
+  messagingSenderId: "471864636284",
+  appId: "1:471864636284:web:4e4554225a2fe3a2c8eaf9"
+};
+const WHATS_ALLEANZA = '5551991925356';
+const CATEGORIAS = ['SUB7','SUB9','SUB11','SUB13','SUB15'];
+const $ = id => document.getElementById(id);
+const form = $('form'), erroBox = $('erro-box'), btn = $('enviar');
+let ALUNOS = [];
+
+$('btn-whats').href = 'https://api.whatsapp.com/send?phone=' + WHATS_ALLEANZA;
+
+function opcoes(lista, vazio){
+  return '<option value="">' + vazio + '</option>' + lista.map(o=>'<option value="'+o.v+'">'+o.t+'</option>').join('');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function carregarAlunos(){
+  try{
+    if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const snap = await firebase.firestore().collection('alleanza').doc('alunos-lista').get();
+    ALUNOS = snap.exists ? (JSON.parse(snap.data().dados || '[]')) : [];
+  }catch(err){ console.error(err); ALUNOS = []; }
+  const cats = CATEGORIAS.filter(c=>ALUNOS.some(a=>a.categoria===c));
+  $('categoria').innerHTML = opcoes(cats.map(c=>({v:c,t:c})), cats.length ? 'Selecione a categoria' : 'Lista indisponível — chame a Alleanza');
+}
+$('categoria').addEventListener('change', ()=>{
+  const c = $('categoria').value;
+  const nomes = ALUNOS.filter(a=>a.categoria===c).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('aluno').innerHTML = opcoes(nomes.map(a=>({v:esc(a.id),t:esc(a.nome)})), 'Selecione o aluno');
+  $('aluno').disabled = !c;
+});
+$('numero').addEventListener('input', e=>{ e.target.value = e.target.value.replace(/[^0-9a-zA-Z.\-xX]/g,''); });
+form.querySelectorAll('input,select').forEach(el=>el.addEventListener('input', ()=>el.classList.remove('invalido')));
+
+function erro(msg, campo){
+  erroBox.textContent = msg; erroBox.style.display = 'block';
+  if(campo){ campo.classList.add('invalido'); campo.focus(); }
+  erroBox.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function cpfValido(c){
+  if(c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  for(const t of [9,10]){
+    let s = 0; for(let i=0;i<t;i++) s += +c[i]*(t+1-i);
+    if(((s*10)%11)%10 !== +c[t]) return false;
+  }
+  return true;
+}
+
+form.addEventListener('submit', async e=>{
+  e.preventDefault(); erroBox.style.display = 'none';
+  if($('site').value) return;
+  const responsavel = $('responsavel').value.trim().slice(0,120);
+  const alunoId = $('aluno').value, tipo = $('tipo').value;
+  const numero = $('numero').value.trim();
+  if(responsavel.split(/\s+/).length < 2) return erro('Informe o nome completo do responsável (nome e sobrenome).', $('responsavel'));
+  if(!$('categoria').value) return erro('Escolha a categoria.', $('categoria'));
+  if(!alunoId) return erro('Escolha o nome do aluno.', $('aluno'));
+  if(!tipo) return erro('Escolha RG ou CPF.', $('tipo'));
+  const digitos = numero.replace(/\D/g,'');
+  if(tipo === 'CPF' && !cpfValido(digitos)) return erro('CPF inválido. Confira os 11 números.', $('numero'));
+  if(tipo === 'RG' && digitos.length < 5) return erro('Confira o número do RG.', $('numero'));
+  const aluno = ALUNOS.find(a=>a.id===alunoId);
+  if(!aluno) return erro('Aluno não encontrado. Recarregue a página.', $('aluno'));
+
+  btn.disabled = true; btn.textContent = 'Enviando...';
+  try{
+    await firebase.firestore().collection('documentos').add({
+      alunoId: aluno.id, alunoNome: aluno.nome, categoria: aluno.categoria,
+      responsavel, tipo, numero: tipo === 'CPF' ? digitos : numero.slice(0,20),
+      criadoEm: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $('sucesso-txt').textContent = tipo + ' de ' + aluno.nome.split(' ')[0] + ' enviado. Obrigado!';
+    form.style.display = 'none'; $('sucesso').style.display = 'block';
+    window.scrollTo({top:0, behavior:'smooth'});
+  }catch(err){
+    console.error(err);
+    erro('Não foi possível enviar agora. Verifique a internet e tente de novo, ou chame a Alleanza no WhatsApp.', null);
+  }finally{ btn.disabled = false; btn.textContent = 'Enviar documento'; }
+});
+$('btn-outro').addEventListener('click', ()=>{
+  $('aluno').value = ''; $('tipo').value = ''; $('numero').value = '';
+  $('sucesso').style.display = 'none'; form.style.display = 'block';
+});
+carregarAlunos();
+</script>
+</body>
+</html>

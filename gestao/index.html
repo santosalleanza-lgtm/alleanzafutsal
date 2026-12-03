@@ -945,6 +945,8 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
 .niver-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(212,175,95,0.2),rgba(212,175,95,0.05));border:1px solid rgba(212,175,95,0.5);border-radius:14px;padding:12px 16px;margin:-8px 0 20px;font-size:13.5px;}
 .nav-badge.niver{background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0a1729;box-shadow:0 0 0 3px rgba(212,175,95,0.2);}
 .vst-caminho{font-style:normal;font-size:10.5px;color:#7dc4e0;margin-left:3px;}
+.preco-ped{width:96px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:7px 9px;color:var(--cream);font-size:14px;}
+.sel-ano-mensal{font-weight:700;}
 </style>
 </head>
 <body>
@@ -1025,6 +1027,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
       <div class="sb-title">Alunos</div>
       <button data-view="inscricoes"><span class="ic">📝</span>Inscrições<span class="nav-badge" hidden></span></button>
       <button data-view="elenco"><span class="ic">👥</span>Elenco</button>
+      <button data-view="documentos"><span class="ic">📄</span>Documentos<span class="nav-badge" hidden></span></button>
       <button data-view="aniversarios"><span class="ic">🎂</span>Aniversariantes<span class="nav-badge niver" hidden></span></button>
       <button data-view="desistencias"><span class="ic">🚪</span>Desistências</button>
       <div class="sb-title">Financeiro</div>
@@ -1058,6 +1061,7 @@ body.force-desktop .verif-colunas{grid-template-columns:1fr 1fr 1fr !important;}
       <button data-view="inscricoes">📝 Inscrições<span class="nav-badge" hidden></span></button>
       <button data-view="mensalidades">💳 Mensalidades</button>
       <button data-view="elenco">👥 Elenco</button>
+      <button data-view="documentos">📄 Documentos<span class="nav-badge" hidden></span></button>
       <button data-view="aniversarios">🎂 Aniversários<span class="nav-badge niver" hidden></span></button>
       <button data-view="balanco">💹 Balanço</button>
       <button data-view="pedidos">🛍️ Pedidos</button>
@@ -1131,22 +1135,45 @@ const LOGO_ALLEANZA = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 document.querySelectorAll('[data-app-logo]').forEach(function(img){ img.src = LOGO_ALLEANZA; });
 ['app-favicon','app-touch-icon'].forEach(function(id){ var l = document.getElementById(id); if(l) l.href = LOGO_ALLEANZA; });
 
-const MESES = [
+/* Meses letivos: fevereiro a dezembro, em mais de um ano.
+   As mensalidades de 2026 guardam a chave curta ('fev', 'dez'...), como
+   sempre foi; a partir de 2027 a chave leva o ano ('2027-fev'). Assim os
+   dados antigos continuam valendo e cada ano tem os seus pagamentos. */
+const MESES_LETIVOS = [
   {key:'fev', label:'Fev'}, {key:'mar', label:'Mar'}, {key:'abr', label:'Abr'},
   {key:'mai', label:'Mai'}, {key:'jun', label:'Jun'}, {key:'jul', label:'Jul'},
   {key:'ago', label:'Ago'}, {key:'set', label:'Set'}, {key:'out', label:'Out'},
-  {key:'nov', label:'Nov'}
+  {key:'nov', label:'Nov'}, {key:'dez', label:'Dez'}
 ];
-/* Mês de referência do painel: calculado a partir da data real do
-   aparelho, não fixo — assim o Dashboard e a Verificação por mês sempre
-   abrem no mês em que o arquivo está sendo usado. O ano letivo vai de
-   fev a nov; se o arquivo for aberto em jan/dez (recesso), cai no mês
-   letivo mais próximo (fev ou nov). */
+const MAPA_MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const ANO_BASE_MENSAL = 2026;
+const ANOS_MENSALIDADE = [2026, 2027];
+function chaveMes(ano, mes){ return Number(ano) === ANO_BASE_MENSAL ? mes : ano + '-' + mes; }
+function anoEMesDaChave(key){
+  const m = /^(\d{4})-([a-z]{3})$/.exec(key || '');
+  return m ? { ano: Number(m[1]), mes: m[2] } : { ano: ANO_BASE_MENSAL, mes: key };
+}
+function ordemChave(key){ const r = anoEMesDaChave(key); return r.ano*12 + MAPA_MESES.indexOf(r.mes); }
+function ordemData(iso){ const d = new Date(iso+'T00:00:00'); return d.getFullYear()*12 + d.getMonth(); }
+function mesesDoAno(ano){ return MESES_LETIVOS.map(m=>({ key: chaveMes(ano, m.key), label: m.label, mes: m.key, ano: Number(ano) })); }
+function labelChave(key){ const r = anoEMesDaChave(key); const m = MESES_LETIVOS.find(x=>x.key===r.mes); return (m ? m.label : r.mes) + '/' + r.ano; }
+const ANO_HOJE = new Date().getFullYear();
+let anoMensal = Math.min(Math.max(ANO_HOJE, ANOS_MENSALIDADE[0]), ANOS_MENSALIDADE[ANOS_MENSALIDADE.length-1]);
+let MESES = mesesDoAno(anoMensal);
+/* Mês de referência: o mês real do aparelho (janeiro cai em fevereiro). */
 function calcularMesAtual(){
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  const key = mapa[new Date().getMonth()];
-  if(MESES.some(m=>m.key===key)) return key;
-  return key==='jan' ? 'fev' : 'nov';
+  let mes = MAPA_MESES[new Date().getMonth()];
+  if(mes === 'jan') mes = 'fev';
+  return chaveMes(anoMensal, mes);
+}
+function trocarAnoMensal(ano){
+  anoMensal = Number(ano);
+  MESES = mesesDoAno(anoMensal);
+  mesSelecionado = anoMensal === ANO_HOJE ? calcularMesAtual() : MESES[0].key;
+  render();
+}
+function seletorAnoMensal(id){
+  return `<select id="${id}" class="sel-ano-mensal" title="Ano">${ANOS_MENSALIDADE.map(a=>`<option value="${a}" ${a===anoMensal?'selected':''}>${a}</option>`).join('')}</select>`;
 }
 const MES_ATUAL = calcularMesAtual();
 const CATEGORIAS = ['SUB7','SUB9','SUB11','SUB13','SUB15'];
@@ -1184,11 +1211,35 @@ function seedCompeticoes(){
 /* ---------- PEDIDOS DE UNIFORME ---------- */
 const PIX_CHAVE = 'aimore.weren@gmail.com';
 const WHATS_NUMBER_PEDIDOS = '5551991925356';
+/* Mesmos produtos e preços da loja do site. "calcao": vem camisa + calção
+   (tamanhos separados no pedido). Preço e custo podem ser ajustados em
+   Configurações → Produtos dos pedidos (ficam em DB.precosPedidos). */
+const TAM_UNIFORME = ['8','10','12','14','16','PP','P','M','G','GG'];
+const TAM_CAMISETA = ['8','10','12','14','PP','P','M','G','GG','XG'];
 const TIPOS_PEDIDO = {
-  uniforme:  {label:'Uniforme Infantil', valor:180, entrada:85, custo:90, tamanhos:['8','10','12','14','16','PP','P','M','G']},
+  uniforme:  {label:'Uniforme de Jogo', valor:180, entrada:85, custo:90, calcao:true, tamanhos:TAM_UNIFORME},
+  treino:    {label:'Uniforme de Treino', valor:135, custo:0, calcao:true, tamanhos:TAM_UNIFORME},
+  especial:  {label:'Edição Especial Roma', valor:230, custo:0, calcao:true, tamanhos:TAM_UNIFORME},
   agasalho:  {label:'Agasalho de Atleta', valor:300, entrada:150, custo:200, tamanhos:['8','10','12','14','16','PP','P','M','G','GG']},
-  torcedor:  {label:'Camisa de Torcedor', valor:120, custo:70, tamanhos:['P','M','G','GG','XG']},
+  apoiador:  {label:'Camiseta Apoiador', valor:110, custo:0, tamanhos:TAM_CAMISETA},
+  passeio:   {label:'Camiseta de Passeio', valor:79.90, custo:0, tamanhos:TAM_CAMISETA},
+  torcedor:  {label:'Camiseta de Torcedor', valor:125, custo:70, tamanhos:TAM_CAMISETA},
+  portachuteira: {label:'Porta-chuteira', valor:89.90, custo:0, tamanhos:[]},
+  caneca:    {label:'Caneca personalizada', valor:49.90, custo:0, tamanhos:[]},
+  squeeze:   {label:'Squeeze personalizado', valor:49.90, custo:0, tamanhos:[]},
 };
+/* Preço que valia antes da mudança: pedidos antigos sem valor gravado
+   (formato de 1 item) continuam com o valor da época. */
+const VALOR_ANTIGO_PEDIDO = { uniforme:180, agasalho:300, torcedor:120 };
+const COR_TIPO_PEDIDO = { uniforme:'#8fd6a8', treino:'#a7c4a0', especial:'#e4c878', agasalho:'#7dc4e0', torcedor:'#f0938d' };
+function corTipoPedido(t){ return COR_TIPO_PEDIDO[t] || '#c9b8e8'; }
+function aplicarPrecosPedidos(over){
+  Object.keys(over||{}).forEach(t=>{
+    if(!TIPOS_PEDIDO[t]) return;
+    if(typeof over[t].valor === 'number') TIPOS_PEDIDO[t].valor = over[t].valor;
+    if(typeof over[t].custo === 'number') TIPOS_PEDIDO[t].custo = over[t].custo;
+  });
+}
 function seedPedidos(){
   return [];
 }
@@ -1202,8 +1253,11 @@ function custoPedido(p){ return itensPedido(p).reduce((s,it)=>s+TIPOS_PEDIDO[it.
 function sinalPedido(p){
   return itensPedido(p).reduce((s,it)=>s+(TIPOS_PEDIDO[it.tipo].entrada != null ? TIPOS_PEDIDO[it.tipo].entrada : valorItemPedido(it)), 0);
 }
+function tipoComCalcao(t){ return !!(TIPOS_PEDIDO[t] && TIPOS_PEDIDO[t].calcao); }
+function tipoSemTamanho(t){ return !(TIPOS_PEDIDO[t] && TIPOS_PEDIDO[t].tamanhos.length); }
 function tamanhosItemTexto(it){
-  return it.tipo==='uniforme'
+  if(tipoSemTamanho(it.tipo)) return 'tamanho único';
+  return tipoComCalcao(it.tipo)
     ? 'camisa '+it.tamanho+' · calção '+(it.tamCalcao||it.tamanho)
     : 'tam. '+it.tamanho;
 }
@@ -1280,14 +1334,19 @@ function linkListaEscalados(compId){
 /* ---------- Resumo de produção (por peça + tamanho) ----------
    Sempre de um escopo só: os pedidos novos (ainda sem lote) ou um lote
    específico — assim o lote que já foi pra produção não entra de novo. */
-const PECAS_PRODUCAO = [
-  {key:'camisa',   label:'Camisa do uniforme',  tipo:'uniforme', tam: it=>it.tamanho},
-  {key:'calcao',   label:'Calção do uniforme',  tipo:'uniforme', tam: it=>it.tamCalcao||it.tamanho},
-  {key:'agasalho', label:'Agasalho de Atleta',  tipo:'agasalho', tam: it=>it.tamanho},
-  {key:'torcedor', label:'Camisa de Torcedor',  tipo:'torcedor', tam: it=>it.tamanho},
-];
+const PECAS_PRODUCAO = [];
+Object.keys(TIPOS_PEDIDO).forEach(t=>{
+  const info = TIPOS_PEDIDO[t];
+  if(info.calcao){
+    const nome = t==='uniforme' ? 'do uniforme' : '— '+info.label;
+    PECAS_PRODUCAO.push({key:t+'_camisa', label:'Camisa '+nome, tipo:t, tam: it=>it.tamanho});
+    PECAS_PRODUCAO.push({key:t+'_calcao', label:'Calção '+nome, tipo:t, tam: it=>it.tamCalcao||it.tamanho});
+  } else {
+    PECAS_PRODUCAO.push({key:t, label:info.label, tipo:t, tam: it=>it.tamanho || 'único'});
+  }
+});
 function ordenarTamanhos(tipo, lista){
-  const ordem = TIPOS_PEDIDO[tipo].tamanhos;
+  const ordem = TIPOS_PEDIDO[tipo].tamanhos.concat(['único']);
   return lista.sort((a,b)=>{
     const ia = ordem.indexOf(a), ib = ordem.indexOf(b);
     return (ia===-1?99:ia) - (ib===-1?99:ib);
@@ -1325,15 +1384,12 @@ function textoResumoProducao(chave){
   PECAS_PRODUCAO.forEach(pc=>{
     const tamanhos = resumo[pc.key];
     const qtd = Object.values(tamanhos).reduce((s,n)=>s+n,0);
+    if(qtd===0) return;
     totalPecas += qtd;
     txt += pc.label.toUpperCase()+' ('+qtd+')\n';
-    if(qtd===0){
-      txt += '  (nenhum)\n';
-    } else {
-      ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).forEach(tam=>{
-        txt += '  Tamanho '+tam+': '+tamanhos[tam]+'\n';
-      });
-    }
+    ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).forEach(tam=>{
+      txt += '  Tamanho '+tam+': '+tamanhos[tam]+'\n';
+    });
     txt += '\n';
   });
   txt += '========================================\n';
@@ -1367,9 +1423,9 @@ function montarMensagemPedido(p){
   msg += "\n🧾 *ITENS ("+itens.length+"):*\n";
   itens.forEach((it,i)=>{
     msg += "\n*"+(i+1)+". "+TIPOS_PEDIDO[it.tipo].label+"* — "+fmtBRL(valorItemPedido(it))+"\n";
-    if(it.tipo==='uniforme'){
+    if(tipoComCalcao(it.tipo)){
       msg += "   👕 Camisa: "+it.tamanho+" · 🩳 Calção: "+(it.tamCalcao||it.tamanho)+"\n";
-    } else {
+    } else if(!tipoSemTamanho(it.tipo)){
       msg += "   📏 Tamanho: "+it.tamanho+"\n";
     }
     msg += "   🖋️ Nome nas costas: "+(it.costas||'sem nome')+"\n";
@@ -1430,8 +1486,8 @@ function calcReceitaViva(mesKey){
   return pagos * DB.valorMensalidade;
 }
 function receitaMensalidadesBalanco(ano, mesKey){
-  if(ano==='2026' && mesKey!=='dez' && MESES.some(m=>m.key===mesKey)){
-    return calcReceitaViva(mesKey);
+  if(receitaEhAoVivo(ano, mesKey)){
+    return calcReceitaViva(chaveMes(Number(ano), mesKey));
   }
   const m = DB.balanco[ano] && DB.balanco[ano].meses[mesKey];
   return m ? m.receitaManual : 0;
@@ -1451,7 +1507,7 @@ function despesasBalanco(ano, mesKey){
   return m ? m.despesas : [];
 }
 function receitaEhAoVivo(ano, mesKey){
-  return ano==='2026' && mesKey!=='dez' && MESES.some(m=>m.key===mesKey);
+  return Number(ano) >= ANO_BASE_MENSAL && MESES_LETIVOS.some(m=>m.key===mesKey);
 }
 
 const STORAGE_KEY = 'alleanzaPainelDB_v1'; // cache local — usado como fallback se o Firebase não estiver configurado, e como cópia de segurança extra
@@ -1465,6 +1521,15 @@ function seedDBFresh(){
 function migrarDB(parsed){
   if(!parsed.balanco){ parsed.balanco = seedBalanco(); }
   else { parsed.balanco = migrarBalanco(parsed.balanco); }
+  // um ano de balanço para cada ano de mensalidade (ex.: 2027)
+  ANOS_MENSALIDADE.forEach(ano=>{
+    const k = String(ano);
+    if(!parsed.balanco[k]){
+      const meses = {};
+      MESES_BAL.forEach(m=>{ meses[m.key] = { receitaManual:0, outrasReceitas:0, despesas:[] }; });
+      parsed.balanco[k] = { outroLabel:'Quadra', meses };
+    }
+  });
   if(!parsed.valorMensalidade) parsed.valorMensalidade = 90;
   if(!parsed.valorMatricula) parsed.valorMatricula = 75;
   if(!parsed.atletas) parsed.atletas = [];
@@ -1501,6 +1566,7 @@ function migrarDB(parsed){
   });
   parsed.atletas.forEach(a=>{
     if(a.rg===undefined) a.rg = '';
+    if(a.cpf===undefined) a.cpf = '';
     if(a.filiacaoMae===undefined) a.filiacaoMae = '';
     if(a.filiacaoPai===undefined) a.filiacaoPai = '';
     if(a.observacoesInscricao===undefined) a.observacoesInscricao = '';
@@ -1529,9 +1595,16 @@ function migrarDB(parsed){
   // para camisa e calção. Os campos antigos ficam, só por compatibilidade.
   parsed.pedidos.forEach(p=>{
     if(!Array.isArray(p.itens)){
-      p.itens = [{ tipo: p.tipo, tamanho: p.tamanho, tamCalcao: p.tipo==='uniforme' ? p.tamanho : '',
+      p.itens = [{ tipo: p.tipo, tamanho: p.tamanho, tamCalcao: tipoComCalcao(p.tipo) ? p.tamanho : '',
                    costas: p.costas || '', numero: p.numero || '' }];
     }
+  });
+  if(!parsed.precosPedidos) parsed.precosPedidos = {};
+  aplicarPrecosPedidos(parsed.precosPedidos);
+  parsed.pedidos.forEach(p=>{
+    (p.itens||[]).forEach(it=>{
+      if(it.valor == null) it.valor = VALOR_ANTIGO_PEDIDO[it.tipo] != null ? VALOR_ANTIGO_PEDIDO[it.tipo] : TIPOS_PEDIDO[it.tipo].valor;
+    });
   });
   parsed.pedidos.forEach(p=>{
     if(p.valorPago === undefined){
@@ -1567,6 +1640,22 @@ function sincronizarPublico(){
   });
 }
 
+/* Lista pública para o formulário de documentos dos pais (documentos.html):
+   SÓ id, nome e categoria de atletas ativos ou com inscrição pendente. Nada de RG, CPF ou telefone. */
+let ultimaListaAlunosJSON = null;
+function sincronizarListaAlunos(){
+  if(!DB || typeof ADMIN_USER === 'undefined' || !ADMIN_USER || !firebaseAtivo()) return;
+  const lista = DB.atletas
+    .filter(a=>(a.status==='ativo' || a.status==='inscricao_pendente') && a.nome && CATEGORIAS.includes(a.categoria))
+    .map(a=>({ id:a.id, nome:a.nome, categoria:a.categoria }));
+  const json = JSON.stringify(lista);
+  if(json === ultimaListaAlunosJSON) return;
+  ultimaListaAlunosJSON = json;
+  firebase.firestore().collection('alleanza').doc('alunos-lista')
+    .set({ dados: json, atualizadoEm: new Date().toISOString() })
+    .catch(err=>{ ultimaListaAlunosJSON = null; console.warn('Não consegui publicar a lista de alunos:', err && err.code); });
+}
+
 function saveDB(){
   if(!DB) return;
   let localOk = false;
@@ -1587,6 +1676,7 @@ function saveDB(){
         : '⚠️ Não sincronizou — verifique sua internet');
     });
     sincronizarPublico();
+    sincronizarListaAlunos();
     toast('Alterações salvas');
     return;
   }
@@ -1667,29 +1757,22 @@ function toast(msg){
   window._toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
 }
 
-/* Em que mês (chave de MESES) o atleta se inscreveu, a partir de
-   dataInscricao. Retorna null se a data cair fora do ano letivo
-   (jan/dez) ou não existir — nesse caso nenhum mês é bloqueado. */
+/* Mês (chave) em que uma data cai, no ano dela. */
 function mesKeyDaData(iso){
   if(!iso) return null;
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  return mapa[new Date(iso+'T00:00:00').getMonth()];
+  const d = new Date(iso+'T00:00:00');
+  return chaveMes(d.getFullYear(), MAPA_MESES[d.getMonth()]);
 }
+/* Meses antes da inscrição não contam (comparando ano e mês). */
 function atletaAindaNaoInscrito(atleta, mesKey){
-  const mesInsc = mesKeyDaData(atleta.dataInscricao);
-  const idxInsc = MESES.findIndex(m=>m.key===mesInsc);
-  const idxAlvo = MESES.findIndex(m=>m.key===mesKey);
-  if(idxInsc===-1 || idxAlvo===-1) return false;
-  return idxAlvo < idxInsc;
+  if(!atleta.dataInscricao) return false;
+  return ordemChave(mesKey) < ordemData(atleta.dataInscricao);
 }
 /* Depois do mês da desistência, o que não foi pago deixa de contar como
    pendente (o aluno saiu). O que já foi pago continua valendo. */
 function atletaJaSaiu(atleta, mesKey){
   if(atleta.status !== 'desistente' || !atleta.dataDesistencia) return false;
-  const idxSaida = MESES.findIndex(m=>m.key===mesKeyDaData(atleta.dataDesistencia));
-  const idxAlvo = MESES.findIndex(m=>m.key===mesKey);
-  if(idxSaida===-1 || idxAlvo===-1) return false;
-  return idxAlvo > idxSaida;
+  return ordemChave(mesKey) > ordemData(atleta.dataDesistencia);
 }
 function statusMesAtleta(atleta, mesKey){
   if(atleta.bolsista) return 'BOLSA';
@@ -1769,6 +1852,7 @@ function render(){
   else if(currentView === 'config') main.innerHTML = viewConfig();
   else if(currentView === 'vestiario') main.innerHTML = viewVestiario();
   else if(currentView === 'aniversarios') main.innerHTML = viewAniversarios();
+  else if(currentView === 'documentos') main.innerHTML = viewDocumentos();
   bindViewEvents();
   atualizarBadgeAniversario();
   if(currentView === 'vestiario') bindVestiario();
@@ -1917,6 +2001,7 @@ function viewDashboard(){
     ${bannerAniversarioHoje()}
 
     <div class="toolbar">
+      ${seletorAnoMensal('ano-dashboard')}
       <select id="mes-dashboard">
         ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
       </select>
@@ -2108,11 +2193,14 @@ function viewVerificacaoMes(){
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
         <div>
           <strong style="font-size:15px;">Verificação por mês</strong>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Todos os atletas ativos, organizados por status em ${mesObj.label}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Todos os atletas ativos, organizados por status em ${mesObj.label}/${mesObj.ano}</div>
         </div>
-        <select id="mes-verificacao">
-          ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
-        </select>
+        <div style="display:flex;gap:8px;">
+          ${seletorAnoMensal('ano-verificacao')}
+          <select id="mes-verificacao">
+            ${MESES.map(m=>`<option value="${m.key}" ${m.key===mesSelecionado?'selected':''}>${m.label}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <div class="toolbar" style="margin-bottom:16px;">
         <input type="text" id="busca-mensal" placeholder="Buscar atleta..." value="${filtroBusca}">
@@ -2214,7 +2302,7 @@ function viewBalanco(){
       </select>
     </div>
 
-    ${anoBalanco==='2026' ? `<div class="note-box">⚠️ Meses marcados com <strong style="color:var(--gold-light)">● ao vivo</strong> puxam a receita de mensalidades direto da aba Mensalidades — pagamentos/isenções marcados lá atualizam o saldo aqui automaticamente. "Outras receitas" (editável por mês) soma-se a isso.</div>` : ''}
+    ${Number(anoBalanco) >= ANO_BASE_MENSAL ? `<div class="note-box">⚠️ Meses marcados com <strong style="color:var(--gold-light)">● ao vivo</strong> puxam a receita de mensalidades direto da aba Mensalidades — pagamentos/isenções marcados lá atualizam o saldo aqui automaticamente. "Outras receitas" (editável por mês) soma-se a isso.</div>` : ''}
 
     <div class="grid-kpi">
       <div class="kpi accent-green"><div class="kpi-ic">💰</div><div class="kpi-val">${fmtBRL(totalReceita)}</div><div class="kpi-label">Receita no ano</div></div>
@@ -2833,6 +2921,168 @@ function viewEscalacao(){
 /* ============================================================
    VIEW: DESISTÊNCIAS
 ============================================================ */
+/* ============================================================
+   VIEW: DOCUMENTOS — quem já mandou RG/CPF e quem falta cobrar
+============================================================ */
+let docFiltroCat = '', docFiltroStatus = 'faltam', docBusca = '';
+function temDocumento(a){ return !!((a.rg||'').trim() || (a.cpf||'').trim()); }
+function atletasParaDocumento(){
+  return DB.atletas.filter(a=>a.status==='ativo' || a.status==='inscricao_pendente');
+}
+function msgCobrancaDocumento(a){
+  const primeiro = (a.nome||'').split(' ')[0];
+  return 'Oi! Tudo bem? Falta o RG ou CPF de ' + primeiro + ' para completar a matrícula na Alleanza. ' +
+    'Pode preencher neste link (leva 1 minuto): ' + (linkInscricaoPublico() ? linkInscricaoPublico().replace('inscricao.html','documentos.html') : '');
+}
+function linkCobrancaDocumento(a){
+  const phone = normalizePhone(a.telefone);
+  if(!phone) return null;
+  return 'https://api.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(msgCobrancaDocumento(a));
+}
+function docSetFiltro(campo, valor){
+  if(campo==='cat') docFiltroCat = valor;
+  else if(campo==='status') docFiltroStatus = valor;
+  else docBusca = valor;
+  render();
+  if(campo==='busca'){ const i = document.getElementById('doc-busca'); if(i){ i.focus(); i.setSelectionRange(valor.length, valor.length); } }
+}
+function docCopiarCobranca(){
+  const lista = atletasParaDocumento().filter(a=>!temDocumento(a) && (!docFiltroCat || a.categoria===docFiltroCat));
+  const porResp = {};
+  lista.forEach(a=>{ const r = a.responsavel || '(sem responsável)'; (porResp[r] = porResp[r] || []).push(a.nome); });
+  const txt = 'Falta RG ou CPF:\n' + Object.keys(porResp).sort().map(r=>'• ' + r + ' — ' + porResp[r].join(', ')).join('\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada')).catch(()=>toast('Não consegui copiar'));
+}
+/* ---------- Exportar lista por categoria (nome, nascimento, RG/CPF) ---------- */
+let docExportCat = '';
+function listaExportDocs(cat){
+  return ativos()
+    .filter(a=>!cat || a.categoria===cat)
+    .sort((a,b)=>CATEGORIAS.indexOf(a.categoria)-CATEGORIAS.indexOf(b.categoria) || a.nome.localeCompare(b.nome,'pt-BR'));
+}
+function fmtCPF(c){ const d=(c||'').replace(/\D/g,''); return d.length===11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : (c||''); }
+function nomeArquivoDocs(cat){ return 'alleanza_lista_' + (cat ? cat.toLowerCase() : 'todas-categorias') + '_' + new Date().toISOString().slice(0,10); }
+function exportarListaDocsCSV(cat){
+  const lista = listaExportDocs(cat);
+  if(!lista.length){ alert('Nenhum atleta ativo nesta categoria.'); return; }
+  // ; e BOM: abre certo no Excel em português; ="..." mantém zeros à esquerda do RG/CPF
+  const cel = v => '"' + String(v==null?'':v).replace(/"/g,'""') + '"';
+  const txt = v => v ? '="' + String(v).replace(/"/g,'') + '"' : '';
+  const linhas = [['Categoria','Nome completo','Data de nascimento','RG','CPF'].map(cel).join(';')]
+    .concat(lista.map(a=>[cel(a.categoria), cel(a.nome), cel(a.nascimento||''), txt(a.rg||''), txt(fmtCPF(a.cpf))].join(';')));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = nomeArquivoDocs(cat) + '.csv';
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  logAcao('Documentos', 'Lista exportada (planilha): ' + (cat || 'todas as categorias') + ' — ' + lista.length + ' atleta(s)');
+  saveDB();
+}
+function imprimirListaDocs(cat){
+  const lista = listaExportDocs(cat);
+  if(!lista.length){ alert('Nenhum atleta ativo nesta categoria.'); return; }
+  const esc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const cats = CATEGORIAS.filter(c=>lista.some(a=>a.categoria===c));
+  const blocos = cats.map(c=>{
+    const g = lista.filter(a=>a.categoria===c);
+    return `<h2>${esc(c)} <small>${g.length} atleta(s)</small></h2>
+      <table><thead><tr><th>#</th><th>Nome completo</th><th>Nascimento</th><th>RG</th><th>CPF</th></tr></thead>
+      <tbody>${g.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.nome)}</td><td>${esc(a.nascimento||'—')}</td><td>${esc(a.rg||'—')}</td><td>${esc(fmtCPF(a.cpf)||'—')}</td></tr>`).join('')}</tbody></table>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if(!w){ alert('O navegador bloqueou a janela. Libere pop-ups para este site e tente de novo.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nomeArquivoDocs(cat))}</title>
+    <style>body{font-family:Arial,sans-serif;color:#111;margin:24px;} h1{font-size:18px;margin:0 0 2px;} .sub{font-size:12px;color:#555;margin-bottom:14px;}
+    h2{font-size:15px;margin:18px 0 6px;border-bottom:2px solid #c9a24a;padding-bottom:3px;} h2 small{font-weight:normal;color:#666;font-size:12px;}
+    table{width:100%;border-collapse:collapse;font-size:12.5px;} th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;} th{background:#f2ead6;}
+    td:first-child{width:28px;text-align:center;} tr{page-break-inside:avoid;} @media print{ .noprint{display:none;} body{margin:10mm;} }</style></head>
+    <body><button class="noprint" onclick="window.print()" style="float:right;padding:8px 14px;">🖨️ Imprimir / Salvar PDF</button>
+    <h1>Alleanza Escola de Futsal — Lista de atletas</h1>
+    <div class="sub">${esc(cat || 'Todas as categorias')} · gerada em ${new Date().toLocaleDateString('pt-BR')} · ${lista.length} atleta(s)</div>
+    ${blocos}<script>setTimeout(function(){ window.print(); }, 400);<\/script></body></html>`);
+  w.document.close();
+  logAcao('Documentos', 'Lista impressa: ' + (cat || 'todas as categorias') + ' — ' + lista.length + ' atleta(s)');
+  saveDB();
+}
+function cardExportDocs(){
+  const lista = listaExportDocs(docExportCat);
+  const semDoc = lista.filter(a=>!temDocumento(a)).length;
+  const semNasc = lista.filter(a=>!a.nascimento).length;
+  return `
+    <div class="card" style="padding:16px;margin-bottom:14px">
+      <strong style="font-size:14px;">⬇ Exportar lista por categoria</strong>
+      <div class="resp-cell" style="margin:3px 0 12px;">Nome completo, data de nascimento, RG e CPF dos atletas ativos — para inscrição em competições.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="doc-export-cat"><option value="">Todas as categorias</option>${CATEGORIAS.map(c=>`<option ${c===docExportCat?'selected':''}>${c}</option>`).join('')}</select>
+        <button class="btn btn-gold" id="doc-export-csv">📊 Planilha (Excel)</button>
+        <button class="btn btn-ghost" id="doc-export-print">🖨️ Imprimir / PDF</button>
+        <span class="resp-cell">${lista.length} atleta(s)${semDoc ? ` · <span style="color:#f0938d">${semDoc} sem RG/CPF</span>` : ''}${semNasc ? ` · <span style="color:#f0938d">${semNasc} sem nascimento</span>` : ''}</span>
+      </div>
+    </div>`;
+}
+
+function viewDocumentos(){
+  const todos = atletasParaDocumento();
+  const completos = todos.filter(temDocumento).length;
+  const faltam = todos.length - completos;
+  const pct = todos.length ? Math.round(completos/todos.length*100) : 0;
+  const q = docBusca.trim().toLowerCase();
+  const lista = todos
+    .filter(a=>!docFiltroCat || a.categoria===docFiltroCat)
+    .filter(a=>docFiltroStatus==='todos' || (docFiltroStatus==='faltam' ? !temDocumento(a) : temDocumento(a)))
+    .filter(a=>!q || (a.nome||'').toLowerCase().includes(q) || (a.responsavel||'').toLowerCase().includes(q))
+    .sort((a,b)=>a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome,'pt-BR'));
+  const porCat = CATEGORIAS.map(c=>{
+    const g = todos.filter(a=>a.categoria===c); if(!g.length) return '';
+    const ok = g.filter(temDocumento).length, p = Math.round(ok/g.length*100);
+    return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${c}</span><span style="color:var(--muted)">${ok}/${g.length}</span></div>
+      <div style="height:7px;border-radius:6px;background:rgba(255,255,255,0.08);overflow:hidden"><div style="height:100%;width:${p}%;background:${p===100?'#8fd6a8':'#d4af5f'}"></div></div></div>`;
+  }).join('');
+  const sel = (v,cur)=> v===cur ? 'selected' : '';
+  const rows = lista.map(a=>{
+    const tipos = [a.rg ? 'RG ✓' : '', a.cpf ? 'CPF ✓' : ''].filter(Boolean).join(' · ');
+    const link = linkCobrancaDocumento(a);
+    return `<tr>
+      <td><span class="name-cell" data-edit="${a.id}">${a.nome}</span></td>
+      <td><span class="cat-badge">${a.categoria}</span></td>
+      <td class="resp-cell">${a.nascimento || '—'}</td>
+      <td class="resp-cell">${a.responsavel || '—'}</td>
+      <td>${temDocumento(a) ? '<span style="color:#8fd6a8;font-weight:700">'+[a.rg ? 'RG '+a.rg : '', a.cpf ? 'CPF '+fmtCPF(a.cpf) : ''].filter(Boolean).join(' · ')+'</span>' : '<span style="color:#f0938d;font-weight:700">Falta</span>'}</td>
+      <td>${temDocumento(a) ? '' : (link ? `<a class="btn btn-gold btn-sm" target="_blank" rel="noopener" href="${link}">📲 Cobrar</a>` : '<span class="resp-cell">sem telefone</span>')}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <h1 class="view-title">Documentos</h1>
+    <p class="view-sub">Quem já mandou RG ou CPF e quem ainda falta. Os pais enviam pelo link da tela Inscrições; o dado cai na ficha do atleta.</p>
+    <div class="card" style="padding:16px;margin-bottom:14px">
+      <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:baseline">
+        <div><div style="font-size:28px;font-weight:800">${pct}%</div><div class="resp-cell">completos</div></div>
+        <div><strong style="color:#8fd6a8">${completos}</strong> <span class="resp-cell">com documento</span></div>
+        <div><strong style="color:#f0938d">${faltam}</strong> <span class="resp-cell">faltando</span></div>
+      </div>
+      <div style="margin-top:12px">${porCat}</div>
+    </div>
+    ${cardExportDocs()}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <input id="doc-busca" type="search" placeholder="Buscar atleta ou responsável" value="${docBusca.replace(/"/g,'&quot;')}" oninput="docSetFiltro('busca', this.value)" style="flex:1;min-width:180px">
+      <select onchange="docSetFiltro('cat', this.value)"><option value="">Todas as categorias</option>${CATEGORIAS.map(c=>`<option ${sel(c,docFiltroCat)}>${c}</option>`).join('')}</select>
+      <select onchange="docSetFiltro('status', this.value)">
+        <option value="faltam" ${sel('faltam',docFiltroStatus)}>Faltando</option>
+        <option value="ok" ${sel('ok',docFiltroStatus)}>Com documento</option>
+        <option value="todos" ${sel('todos',docFiltroStatus)}>Todos</option>
+      </select>
+      <button class="btn btn-ghost" onclick="docCopiarCobranca()">📋 Copiar lista de cobrança</button>
+    </div>
+    <div class="table-wrap">
+      <table style="min-width:620px;">
+        <thead><tr><th>Atleta</th><th>Categoria</th><th>Nascimento</th><th>Responsável</th><th>Documento</th><th>Ação</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6"><div class="empty-state">Nenhum atleta neste filtro. 🎉</div></td></tr>`}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 function viewDesistencias(){
   const lista = desistentes().sort((a,b)=>(b.dataDesistencia||'').localeCompare(a.dataDesistencia||''));
   const rows = lista.map(a=>{
@@ -2868,7 +3118,8 @@ function viewResumoProducao(){
   const blocos = PECAS_PRODUCAO.map(pc=>{
     const tamanhos = resumo[pc.key];
     const qtdTipo = Object.values(tamanhos).reduce((s,n)=>s+n,0);
-    const corTipo = pc.tipo==='uniforme' ? '#8fd6a8' : pc.tipo==='agasalho' ? '#7dc4e0' : '#f0938d';
+    if(!qtdTipo) return '';
+    const corTipo = corTipoPedido(pc.tipo);
     const linhasTam = ordenarTamanhos(pc.tipo, Object.keys(tamanhos)).map(tam=>
       `<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid rgba(255,255,255,0.06);">
         <span style="color:var(--muted);">Tam. ${tam}</span><strong>${tamanhos[tam]}</strong>
@@ -2895,7 +3146,7 @@ function viewResumoProducao(){
           <button class="btn btn-gold btn-sm" data-enviar-producao="${esc.chave}" ${esc.lista.length?'':'disabled'}>📲 Enviar pelo WhatsApp</button>
         </div>
       </div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;">${blocos}</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">${blocos || '<div class="empty-state" style="padding:14px;width:100%;">Nenhuma peça neste escopo.</div>'}</div>
       <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:0;">Conta só este escopo: pedidos de lotes já fechados não entram de novo. Cada lote fechado tem a sua exportação no histórico, lá embaixo.</p>
     </div>
   `;
@@ -2948,7 +3199,7 @@ function viewBalancoAnualPedidos(){
 
 function htmlItensPedido(p){
   return `<div class="ped-itens">${itensPedido(p).map(it=>{
-    const cor = it.tipo==='uniforme' ? '#8fd6a8' : it.tipo==='agasalho' ? '#7dc4e0' : '#f0938d';
+    const cor = corTipoPedido(it.tipo);
     const pers = (it.costas || it.numero)
       ? `<span class="ped-costas">${it.costas||'—'} · nº ${it.numero||'—'}</span>`
       : `<span class="ped-sem">sem nome/número</span>`;
@@ -3073,7 +3324,7 @@ function viewPedidos(){
     <div class="note-box" style="margin-top:-8px;">
       💡 <strong style="color:var(--gold-light)">Lucro projetado</strong> se todo mundo pagar o restante: <strong class="${lucroProjetado>=0?'saldo-pos':'saldo-neg'}">${fmtBRL(lucroProjetado)}</strong>
       &nbsp;(receita total ${fmtBRL(valorTotal)} − custo total ${fmtBRL(custoTotal)}).
-      Custo unitário: Uniforme ${fmtBRL(TIPOS_PEDIDO.uniforme.custo)} · Agasalho ${fmtBRL(TIPOS_PEDIDO.agasalho.custo)} · Torcedor ${fmtBRL(TIPOS_PEDIDO.torcedor.custo)}.
+      Custo de produção por produto em <strong>Configurações → Produtos dos pedidos</strong>.
     </div>
 
     <div class="toolbar">
@@ -3084,9 +3335,7 @@ function viewPedidos(){
     <div class="toolbar">
       <select id="filtro-tipo-pedido">
         <option value="">Todos os tipos</option>
-        <option value="uniforme" ${filtroTipoPedido==='uniforme'?'selected':''}>Uniforme Infantil</option>
-        <option value="agasalho" ${filtroTipoPedido==='agasalho'?'selected':''}>Agasalho de Atleta</option>
-        <option value="torcedor" ${filtroTipoPedido==='torcedor'?'selected':''}>Camisa de Torcedor</option>
+        ${Object.keys(TIPOS_PEDIDO).map(t=>`<option value="${t}" ${filtroTipoPedido===t?'selected':''}>${TIPOS_PEDIDO[t].label}</option>`).join('')}
       </select>
       <select id="filtro-status-pedido">
         <option value="">Todos status</option>
@@ -3239,6 +3488,19 @@ function viewConfig(){
           </div>
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="st-label" style="font-size:14px;margin-bottom:4px;">🛍️ Produtos dos pedidos</div>
+      <div class="st-sub" style="margin-bottom:12px;">Mesmos produtos da loja do site. O preço vale para os pedidos novos (os antigos guardam o valor da época); o custo de produção entra no saldo e no balanço anual.</div>
+      <div class="table-wrap"><table style="min-width:520px;">
+        <thead><tr><th>Produto</th><th>Preço (R$)</th><th>Custo (R$)</th><th>Margem</th></tr></thead>
+        <tbody>${Object.keys(TIPOS_PEDIDO).map(t=>{ const i = TIPOS_PEDIDO[t]; return `<tr>
+          <td><strong>${i.label}</strong>${i.calcao ? ' <span class="sub-linha">camisa + calção</span>' : ''}</td>
+          <td><input class="preco-ped" type="text" inputmode="decimal" data-preco-ped="${t}" data-campo="valor" value="${String(i.valor).replace('.',',')}"></td>
+          <td><input class="preco-ped" type="text" inputmode="decimal" data-preco-ped="${t}" data-campo="custo" value="${String(i.custo).replace('.',',')}" ${i.custo ? '' : 'style="border-color:rgba(240,147,141,0.55);"'}></td>
+          <td class="${i.valor-i.custo>=0?'saldo-pos':'saldo-neg'}">${i.custo ? fmtBRL(i.valor-i.custo) : '<span style="color:#f0938d;font-size:11.5px;">informe o custo</span>'}</td>
+        </tr>`; }).join('')}</tbody>
+      </table></div>
     </div>
     <div class="card">
       <div class="settings-row">
@@ -3689,6 +3951,7 @@ function bindViewEvents(){
   if(fcTabela) fcTabela.addEventListener('change', e=>{ filtroCategoria = e.target.value; render(); });
   const fs = document.getElementById('filtro-status-mes');
   if(fs) fs.addEventListener('change', e=>{ filtroStatusMensal = e.target.value; render(); });
+  document.querySelectorAll('.sel-ano-mensal').forEach(sel=>sel.addEventListener('change', e=>trocarAnoMensal(e.target.value)));
   const mesVerif = document.getElementById('mes-verificacao');
   if(mesVerif) mesVerif.addEventListener('change', e=>{ mesSelecionado = e.target.value; render(); });
   const detMatriz = document.getElementById('detalhes-matriz');
@@ -3829,6 +4092,14 @@ function bindViewEvents(){
   document.querySelectorAll('[data-edit-mes-bal]').forEach(el=>{
     el.addEventListener('click', ()=> openEditMesBalanco(el.dataset.editMesBal));
   });
+
+  // ---- Documentos: exportação ----
+  const selDocExp = document.getElementById('doc-export-cat');
+  if(selDocExp) selDocExp.addEventListener('change', e=>{ docExportCat = e.target.value; render(); });
+  const btnDocCsv = document.getElementById('doc-export-csv');
+  if(btnDocCsv) btnDocCsv.addEventListener('click', ()=>exportarListaDocsCSV(docExportCat));
+  const btnDocPrint = document.getElementById('doc-export-print');
+  if(btnDocPrint) btnDocPrint.addEventListener('click', ()=>imprimirListaDocs(docExportCat));
 
   // ---- Aniversariantes ----
   document.querySelectorAll('[data-ir-aniversarios]').forEach(el=>el.addEventListener('click', ()=>setView('aniversarios')));
@@ -4036,6 +4307,20 @@ function bindViewEvents(){
       render();
     }
   });
+  document.querySelectorAll('[data-preco-ped]').forEach(inp=>{
+    inp.addEventListener('change', ()=>{
+      const t = inp.dataset.precoPed, campo = inp.dataset.campo;
+      const txt = inp.value.trim();
+      const v = parseFloat(txt.includes(',') ? txt.replace(/\./g,'').replace(',','.') : txt);
+      if(isNaN(v) || v < 0){ alert('Informe um valor válido.'); render(); return; }
+      if(!DB.precosPedidos) DB.precosPedidos = {};
+      DB.precosPedidos[t] = Object.assign({}, DB.precosPedidos[t], {[campo]: v});
+      const antes = TIPOS_PEDIDO[t][campo];
+      TIPOS_PEDIDO[t][campo] = v;
+      logAcao('Configurações', (campo==='valor'?'Preço':'Custo')+' de '+TIPOS_PEDIDO[t].label+': '+fmtBRL(antes)+' → '+fmtBRL(v));
+      saveDB(); render();
+    });
+  });
   const inputValor = document.getElementById('input-valor-mensal');
   if(inputValor) inputValor.addEventListener('change', e=>{
     const v = parseFloat(e.target.value.replace(',','.'));
@@ -4099,6 +4384,10 @@ function openEditAtleta(id, preenchido){
         <label>RG do atleta</label>
         <input type="text" id="m-rg" value="${d.rg||''}" placeholder="Nº do RG">
       </div>
+      <div class="field">
+        <label>CPF do atleta</label>
+        <input type="text" id="m-cpf" value="${d.cpf||''}" placeholder="Só números">
+      </div>
     </div>
     <div class="field-row">
       <div class="field">
@@ -4155,6 +4444,7 @@ function openEditAtleta(id, preenchido){
     const idade = parseInt(document.getElementById('m-idade').value) || '';
     const nascimento = document.getElementById('m-nascimento').value.trim();
     const rg = document.getElementById('m-rg').value.trim();
+    const cpf = document.getElementById('m-cpf').value.trim();
     const filiacaoMae = document.getElementById('m-filiacao-mae').value.trim();
     const filiacaoPai = document.getElementById('m-filiacao-pai').value.trim();
     const telefone = document.getElementById('m-telefone').value.trim();
@@ -4167,7 +4457,7 @@ function openEditAtleta(id, preenchido){
     if(isNew){
       const novo = {
         id: uid('atl'), categoria, nome, idade, nascimento, responsavel, telefone,
-        rg, filiacaoMae, filiacaoPai, observacoesInscricao, documentos:[],
+        rg, cpf, filiacaoMae, filiacaoPai, observacoesInscricao, documentos:[],
         bolsista, status:'ativo',
         dataInscricao: new Date().toISOString().slice(0,10),
         dataDesistencia:null, motivoDesistencia:'',
@@ -4180,7 +4470,7 @@ function openEditAtleta(id, preenchido){
       toast('Atleta inscrito com sucesso');
     } else {
       a.categoria = categoria; a.nome = nome; a.idade = idade; a.nascimento = nascimento;
-      a.rg = rg; a.filiacaoMae = filiacaoMae; a.filiacaoPai = filiacaoPai; a.observacoesInscricao = observacoesInscricao;
+      a.rg = rg; a.cpf = cpf; a.filiacaoMae = filiacaoMae; a.filiacaoPai = filiacaoPai; a.observacoesInscricao = observacoesInscricao;
       a.responsavel = responsavel; a.telefone = telefone; a.bolsista = bolsista;
       a.matricula = {valor:matriculaValor, pago:matriculaPaga};
       if(bolsista){ MESES.forEach(m=> a.mensalidades[m.key] = 'BOLSA'); }
@@ -4329,7 +4619,7 @@ function sugerirCategoria(idade){
 function openAcaoMes(atletaId, mes){
   const a = DB.atletas.find(x=>x.id===atletaId);
   if(!a) return;
-  const mesLabel = (MESES.find(m=>m.key===mes)||{}).label || mes;
+  const mesLabel = labelChave(mes);
   const atual = classeStatusMes(statusMesAtleta(a, mes));
   const motivoAtual = (a.isencoes||{})[mes] || '';
   const rotuloAtual = {pago:'Pago', pendente:'Pendente', isento:'Isento'}[atual] || atual;
@@ -4841,7 +5131,7 @@ function openNovoPedidoModal(tipoInicial){
   function desenhar(){
     box.innerHTML = itens.map((it,i)=>{
       const info = TIPOS_PEDIDO[it.tipo];
-      const tamanhos = it.tipo==='uniforme' ? `
+      const tamanhos = tipoSemTamanho(it.tipo) ? '' : tipoComCalcao(it.tipo) ? `
         <div class="field-row">
           <div class="field"><label>Tamanho da camisa</label><select data-i="${i}" data-campo="tamanho">${opcoes(info.tamanhos, it.tamanho)}</select></div>
           <div class="field"><label>Tamanho do calção</label><select data-i="${i}" data-campo="tamCalcao">${opcoes(info.tamanhos, it.tamCalcao)}</select></div>
@@ -4903,13 +5193,13 @@ function openNovoPedidoModal(tipoInicial){
   document.getElementById('p-save').addEventListener('click', ()=>{
     const nome = document.getElementById('p-nome').value.trim();
     const err = document.getElementById('p-err');
-    const semTamanho = itens.findIndex(it=>!it.tamanho || (it.tipo==='uniforme' && !it.tamCalcao));
+    const semTamanho = itens.findIndex(it=>!tipoSemTamanho(it.tipo) && (!it.tamanho || (tipoComCalcao(it.tipo) && !it.tamCalcao)));
     if(!nome){ err.textContent = 'Preencha o nome.'; err.style.display='block'; return; }
     if(semTamanho !== -1){ err.textContent = 'Escolha o tamanho do item '+(semTamanho+1)+'.'; err.style.display='block'; return; }
     err.style.display='none';
 
     const itensSalvos = itens.map(it=>({
-      tipo: it.tipo, tamanho: it.tamanho, tamCalcao: it.tipo==='uniforme' ? it.tamCalcao : '',
+      tipo: it.tipo, tamanho: tipoSemTamanho(it.tipo) ? '' : it.tamanho, tamCalcao: tipoComCalcao(it.tipo) ? it.tamCalcao : '',
       costas: it.costas.trim(), numero: it.numero.trim(), valor: TIPOS_PEDIDO[it.tipo].valor
     }));
     const primeiro = itensSalvos[0];
@@ -5235,6 +5525,37 @@ function iniciarInscricoesWeb(){
   });
 }
 
+/* Documentos enviados pelos pais (documentos.html): preenche RG/CPF do atleta e apaga o envio. */
+let unsubDocumentosWeb = null;
+function iniciarDocumentosWeb(){
+  if(unsubDocumentosWeb || !firebaseAtivo()) return;
+  unsubDocumentosWeb = firebase.firestore().collection('documentos').onSnapshot(snap=>{
+    if(!DB || !FIREBASE_DOC_REF) return;
+    const docs = snap.docs.filter(d=>d.data() && d.data().alunoId);
+    if(!docs.length) return;
+    const aplicados = [];
+    docs.forEach(d=>{
+      const x = d.data();
+      const a = DB.atletas.find(t=>t.id===x.alunoId);
+      if(!a) return; // aluno não existe mais: fica na fila para o admin ver no Firebase
+      const campo = x.tipo === 'CPF' ? 'cpf' : 'rg';
+      a[campo] = textoSeguro(x.numero, 20);
+      logAcao('Documentos', x.tipo + ' recebido de ' + a.nome + ' (enviado por ' + textoSeguro(x.responsavel, 120) + ')');
+      aplicados.push(d);
+    });
+    if(!aplicados.length) return;
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }catch(e){}
+    FIREBASE_DOC_REF.set(DB)
+      .then(()=>Promise.all(aplicados.map(d=>d.ref.delete())))
+      .catch(err=>console.error('Erro ao salvar documentos recebidos:', err));
+    toast('📄 ' + (aplicados.length === 1 ? 'Documento recebido' : aplicados.length + ' documentos recebidos'));
+    if(telaAtual === 'admin') render();
+  }, err=>{
+    console.warn('Não consegui ler os documentos enviados:', err && err.code);
+    unsubDocumentosWeb = null;
+  });
+}
+
 function processarFilaInscricoes(){
   if(!DB || !FIREBASE_DOC_REF || modalAberto || !FILA_INSCRICOES.length) return;
   const docs = FILA_INSCRICOES.splice(0);
@@ -5274,8 +5595,17 @@ function avisarNovasInscricoes(novos){
   }catch(e){ /* navegador sem suporte */ }
 }
 
+function atualizarBadgeDocumentos(){
+  if(!DB) return;
+  const n = atletasParaDocumento().filter(a=>!temDocumento(a)).length;
+  document.querySelectorAll('[data-view="documentos"] .nav-badge').forEach(el=>{
+    el.textContent = n > 99 ? '99+' : String(n); el.hidden = n === 0;
+  });
+}
+
 function atualizarBadgeInscricoes(){
   if(!DB) return;
+  atualizarBadgeDocumentos();
   const n = pendentesInscricao().length;
   document.querySelectorAll('[data-view="inscricoes"] .nav-badge, #tb-bell .nav-badge').forEach(el=>{
     el.textContent = n > 9 ? '9+' : String(n);
@@ -5289,6 +5619,7 @@ function atualizarBadgeInscricoes(){
 /* Cartão no topo de Inscrições: link pronto para mandar aos pais. */
 function cartaoLinkInscricao(){
   const link = linkInscricaoPublico();
+  const linkDocumentos = link ? link.replace('inscricao.html','documentos.html') : '';
   const podeAlertar = 'Notification' in window && Notification.permission === 'default';
   if(!link){
     return `<div class="note-box">🔗 O link de inscrição para os pais aparece aqui depois que o painel estiver publicado no Netlify (ele não funciona com o arquivo aberto direto do computador).</div>`;
@@ -5299,6 +5630,13 @@ function cartaoLinkInscricao(){
         <div class="link-card-label">Link de inscrição para os pais</div>
         <div class="link-card-url">${link}</div>
         <div class="link-card-sub">Cada ficha enviada aparece aqui como <span class="status-pill status-nova">Nova</span> e conta a partir do mês da inscrição.</div>
+        <div class="link-card-label" style="margin-top:14px">Link para os pais enviarem RG ou CPF do aluno</div>
+        <div class="link-card-url">${linkDocumentos}</div>
+        <div class="link-card-sub">Os dados caem direto na ficha do atleta (RG ou CPF).</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <a class="btn btn-gold" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent('Olá! Para completar a matrícula, preencha o nome e o RG ou CPF do aluno neste link (leva 1 minuto):\n' + linkDocumentos)}">📲 Enviar no WhatsApp</a>
+          <button class="btn btn-ghost" onclick="navigator.clipboard.writeText('${linkDocumentos}').then(()=>toast('Link copiado'))">Copiar link</button>
+        </div>
       </div>
       <div class="link-card-acoes">
         <button class="btn btn-gold" id="btn-enviar-convite">📲 Enviar no WhatsApp</button>
@@ -5313,10 +5651,12 @@ function cartaoLinkInscricao(){
 function openAprovarInscricao(id){
   const a = DB.atletas.find(x=>x.id===id);
   if(!a) return;
-  const mapa = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const anoInsc = Number((a.dataEnvioInscricao || a.dataInscricao || dataISOlocal(new Date())).slice(0,4));
+  // opções: do ano da ficha até o último ano do painel
+  const opcoesMes = ANOS_MENSALIDADE.filter(y=>y >= Math.min(anoInsc, ANOS_MENSALIDADE[ANOS_MENSALIDADE.length-1])).flatMap(y=>mesesDoAno(y));
   const mesInsc = mesKeyDaData(a.dataInscricao);
-  let idxPadrao = MESES.findIndex(m=>m.key===mesInsc);
-  if(idxPadrao === -1) idxPadrao = mesInsc === 'dez' ? MESES.length - 1 : 0;
+  let idxPadrao = opcoesMes.findIndex(m=>m.key===mesInsc);
+  if(idxPadrao === -1) idxPadrao = Math.max(0, opcoesMes.findIndex(m=>ordemChave(m.key) >= ordemData(a.dataInscricao || dataISOlocal(new Date()))));
   const linha = (rotulo, valor)=> valor ? `<div class="ficha-linha"><span>${rotulo}</span><strong>${valor}</strong></div>` : '';
   const tel = a.telefone ? a.telefone.replace(/^55(?=\d{10,11}$)/, '') : '';
   openModal(`
@@ -5325,6 +5665,7 @@ function openAprovarInscricao(id){
       ${linha('Atleta', a.nome)}
       ${linha('Nascimento', a.nascimento + (a.idade!=='' && a.idade!==undefined ? ' · ' + a.idade + ' anos' : ''))}
       ${linha('RG', a.rg)}
+      ${linha('CPF', a.cpf)}
       ${linha('Mãe', a.filiacaoMae)}
       ${linha('Pai', a.filiacaoPai)}
       ${linha('Responsável', a.responsavel)}
@@ -5340,7 +5681,7 @@ function openAprovarInscricao(id){
       </div>
       <div class="field">
         <label>Começa a pagar em</label>
-        <select id="ap-mes">${MESES.map((m,i)=>`<option value="${m.key}" ${i===idxPadrao?'selected':''}>${m.label}</option>`).join('')}</select>
+        <select id="ap-mes">${opcoesMes.map((m,i)=>`<option value="${m.key}" ${i===idxPadrao?'selected':''}>${m.label}/${m.ano}</option>`).join('')}</select>
       </div>
     </div>
     <div class="check-row">
@@ -5370,11 +5711,11 @@ function openAprovarInscricao(id){
   });
   document.getElementById('ap-aprovar').addEventListener('click', ()=>{
     const mesKey = document.getElementById('ap-mes').value;
-    const mesLabel = MESES.find(m=>m.key===mesKey).label;
+    const mesLabel = labelChave(mesKey);
     const bolsista = document.getElementById('ap-bolsista').checked;
-    const ano = (a.dataEnvioInscricao || dataISOlocal(new Date())).slice(0,4);
+    const am = anoEMesDaChave(mesKey);
     a.categoria = document.getElementById('ap-categoria').value;
-    a.dataInscricao = ano + '-' + String(mapa.indexOf(mesKey)+1).padStart(2,'0') + '-01';
+    a.dataInscricao = am.ano + '-' + String(MAPA_MESES.indexOf(am.mes)+1).padStart(2,'0') + '-01';
     a.bolsista = bolsista;
     a.status = 'ativo';
     delete a.novaInscricao;
@@ -5403,6 +5744,8 @@ function openAprovarInscricao(id){
 function pararDadosPrivados(){
   if(unsubDadosPrivados){ unsubDadosPrivados(); unsubDadosPrivados = null; }
   if(unsubInscricoesWeb){ unsubInscricoesWeb(); unsubInscricoesWeb = null; }
+  if(unsubDocumentosWeb){ unsubDocumentosWeb(); unsubDocumentosWeb = null; }
+  ultimaListaAlunosJSON = null;
   FILA_INSCRICOES = [];
   DB = null;
   DB_PENDENTE = null;
@@ -5434,7 +5777,9 @@ function assinarDadosPrivados(){
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }catch(e){}
     aoDBAtualizado();
     iniciarInscricoesWeb();
+    iniciarDocumentosWeb();
     sincronizarPublico();
+    sincronizarListaAlunos();
     processarFilaInscricoes();
   }, err=>{
     console.error('Erro Firestore (dados do painel):', err);
@@ -5544,6 +5889,7 @@ iniciarFirebase();
     elenco:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
     aniversarios:'<path d="M4 21h16M5 21v-8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8"/><path d="M5 15.5c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0"/><path d="M12 11V8M12 5.6c.9-.7.9-1.8 0-2.6-.9.8-.9 1.9 0 2.6z"/>',
     escalacao:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    documentos:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
     inscricoes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
     calendario:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     desistencias:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
