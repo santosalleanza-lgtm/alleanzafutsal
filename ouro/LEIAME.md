@@ -11,7 +11,7 @@ Um só site para a marca:
 
 | Endereço | O que é |
 |---|---|
-| `/` | Catálogo: chamada para o simulado grátis, 8 materiais por cargo (sem promoção), "Quem faz o material" |
+| `/` | Catálogo: chamada para o simulado grátis, 9 materiais por cargo (sem promoção), "Quem faz o material" |
 | `/simulados/` | Página de escolha: HCPA, Higienização e Vigia, com quantos são grátis e o progresso salvo no aparelho |
 | `/simulados/hcpa/` | Simulados HCPA: 1 a 3 grátis; 4 a 26 liberados por código para quem comprou a apostila |
 | `/simulados/tecnico-enfermagem/` | Técnico de Enfermagem (CC, SR e/ou CME) · GHC 2026: Simulado 1 grátis, 50 questões no formato do edital FUNDATEC 03/2026 (fonte das questões: `scripts/conteudo/tecnico-enfermagem-simulado1.py`) |
